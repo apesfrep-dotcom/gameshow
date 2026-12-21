@@ -43,7 +43,7 @@ const Game = (() => {
     else if(m.emoji){ delete FACES[pid]; saveFaces(); p.emoji=String(m.emoji).slice(0,8); }
     if(m.costume && Avatar.COSTUMES[m.costume]) p.costume=m.costume;
   }
-  function avatar(pid){ const p=P(pid)||{}; return Avatar.svg(FACES[pid], p.costume, p.emoji); }
+  function avatar(pid, full){ const p=P(pid)||{}; return Avatar.svg(FACES[pid], p.costume, p.emoji, false, full); }
   function spot(pids, kind, text){ pids=(pids||[]).filter(x=>P(x)); if(pids.length) fx('spot',{pids, kind, text}); }
   function newGame(keepPlayers){
     const old=S; S=freshState(); S.code=old.code; S.key=old.key; if(!keepPlayers){ FACES={}; saveFaces(); }
@@ -507,6 +507,10 @@ const Game = (() => {
   // ================= NAME THAT CAROL + PHOTO MYSTERY (speed multiple choice) =================
   const QUICK_MS=20000;
   const qms=r=>r.kind==='pet'?10000:QUICK_MS, qpause=(r,ms)=>r.kind==='pet'?Math.round(ms*0.55):ms;
+  // random order, retrying so the same person (or same owner's pets / two impostors) never come back to back
+  function spread(items, key){ let best=U.shuffle(items), bad=Infinity;
+    for(let t=0;t<200 && bad>0;t++){ const o=U.shuffle(items); let b=0; for(let i=1;i<o.length;i++) if(key(o[i])===key(o[i-1])) b++; if(b<bad){ bad=b; best=o; } }
+    return best; }
   function quickPick(r, id){
     if(r.kind==='tune'){
       const t=CAROLS.find(x=>x.id===id); if(!t) return false;
@@ -556,7 +560,7 @@ const Game = (() => {
   }
   function autoQuick(r, due, waiting){
     if(r.stage==='pick'){
-      const list = r.kind==='tune' ? U.shuffle(CAROLS.map(x=>x.id)) : r.kind==='pet' ? (r.petOrder=r.petOrder||U.shuffle((C.pets||[]).map(x=>x.id))) : (C.mysteries||[]).map(x=>x.id);
+      const list = r.kind==='tune' ? U.shuffle(CAROLS.map(x=>x.id)) : r.kind==='pet' ? (r.petOrder=r.petOrder||spread(C.pets||[], x=>x.ours===false?'imp':(x.owner||x.id)).map(x=>x.id)) : (r.photoOrder=r.photoOrder||spread(C.mysteries||[], x=>String(x.who||'').trim().toLowerCase()).map(x=>x.id));
       const id=list.find(x=>!r.usedIds.includes(x)); if(!id){ endRound(); return; }
       r.usedIds.push(id); step(r,'quick.pick',{id}); wait(qpause(r,3500)); return;
     }

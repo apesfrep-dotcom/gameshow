@@ -80,7 +80,7 @@
     const d=spotQ.shift(); const el=$('#spot'); if(!d){ spotBusy=false; el.innerHTML=''; el.className=''; return; }
     spotBusy=true; const lose=d.kind==='lose'; if(lose) SFX.lose();
     el.className='on '+(lose?'lose':d.kind==='join'?'join':'win');
-    el.innerHTML=`<div class="faces">${d.pids.map(pid=>`<div class="sf"><div class="av">${Game.avatar(pid)}</div><div class="snm">${E(Game.nameOf(pid))}</div></div>`).join('')}</div>${d.text?`<div class="stx">${E(d.text)}</div>`:''}`;
+    el.innerHTML=`<div class="faces">${d.pids.map(pid=>`<div class="sf"><div class="av">${Game.avatar(pid,true)}</div><div class="snm">${E(Game.nameOf(pid))}</div></div>`).join('')}</div>${d.text?`<div class="stx">${E(d.text)}</div>`:''}`;
     clearTimeout(nextSpot.t); nextSpot.t=setTimeout(()=>{ el.className='out'; setTimeout(nextSpot,350); }, d.kind==='join'?1800:2800);
   }
   // ---------- confetti + big X ----------

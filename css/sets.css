@@ -111,3 +111,10 @@ body.tv.theme-lobby,body.tv.theme-scores{--sky:#9a0c1c;--floor:#1b6b30;--beam:rg
 .marquee{text-align:center}
 .marquee .mt,.marquee .ms{display:block;text-align:center}
 .marquee .ms{padding-left:.3em}
+
+/* win/lose pop-up: whole costume, fully opaque, over a solid dim backdrop (no CSS drop-shadow: some TV GPUs draw it as a box) */
+#spot.on{background:radial-gradient(circle at 50% 42%,#4a3500eb,#000000f5 62%)}
+#spot.on.lose{background:radial-gradient(circle at 50% 42%,#4a0000eb,#000000f5 62%)}
+#spot .av{filter:none}
+#spot.lose .av{filter:grayscale(.85)}
+#spot .av svg{overflow:visible}

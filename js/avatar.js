@@ -61,11 +61,18 @@ const Avatar = (() => {
   // Art made in Canva (face-in-hole, transparent hole centered at the face circle). SVG above is the fallback.
   const PNG={santa:'img/costumes/santa.png', elf:'img/costumes/elf.png', reindeer:'img/costumes/reindeer.png', snowman:'img/costumes/snowman.png', gingerbread:'img/costumes/gingerbread.png', angel:'img/costumes/angel.png'};
   for(const k in PNG) if(COSTUMES[k]) COSTUMES[k].png=PNG[k]+'?v=1';
+  // Whole-figure versions (nothing cropped) for the big win/lose pop-up; x,y,r = face hole in the 200x240 box
+  const FULL={santa:{x:98,y:93.5,r:40.2}, elf:{x:99.5,y:127,r:44.6}, reindeer:{x:99.8,y:100.8,r:29.8}, snowman:{x:99.8,y:91.4,r:32.1}, gingerbread:{x:99.9,y:70.8,r:35.5}, angel:{x:100,y:84.5,r:34.3}};
+  for(const k in FULL) if(COSTUMES[k]) COSTUMES[k].full=Object.assign({png:'img/costumes/'+k+'-full.png?v=1'},FULL[k]);
   const LIST = Object.keys(COSTUMES);
   let n=0;
   // hole=true: leave the face circle empty (live camera preview sits behind it)
-  function svg(face, costume, emoji, hole){
+  function svg(face, costume, emoji, hole, full){
     const c = COSTUMES[costume] || COSTUMES.santa; const id='av'+(++n)+Math.random().toString(36).slice(2,6);
+    if(full && c.full && !hole){ const f=c.full;
+      const inner = face ? `<image href="${face}" x="${f.x-f.r}" y="${f.y-f.r}" width="${f.r*2}" height="${f.r*2}" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`
+        : `<circle cx="${f.x}" cy="${f.y}" r="${f.r}" fill="#ffe7c4"/><text x="${f.x}" y="${f.y+2}" font-size="${f.r*1.1}" text-anchor="middle" dominant-baseline="middle">${U.esc(emoji||'😀')}</text>`;
+      return `<svg class="avatar" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="${id}"><circle cx="${f.x}" cy="${f.y}" r="${f.r}"/></clipPath></defs>${inner}<image href="${f.png}" x="0" y="0" width="200" height="240"/></svg>`; }
     const r = c.png ? 57 : R; // PNG holes are a bit larger; the costume masks the rest
     const inner = hole ? '' : face
       ? `<image href="${face}" x="${CX-r}" y="${CY-r}" width="${r*2}" height="${r*2}" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`
