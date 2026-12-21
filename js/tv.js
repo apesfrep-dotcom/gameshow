@@ -287,11 +287,21 @@
     if(html===lastKey) return; lastKey=html;
     stage.innerHTML=html;
     if(document.querySelector('.mystery canvas')) zoomFrame();
+    bulbs(); setTimeout(bulbs,600);
     requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.pollopt .fill').forEach(f=>f.style.width=f.dataset.w+'%')));
     const slot=document.getElementById('wheelSlot'); if(slot) slot.appendChild(wheel);
   }
   Game.on('change', render);
   // Photo Mystery zoom: driven per frame so harder photos can ease out slowly and un-blur
+  // marquee light bulbs: real full circles, evenly spaced, chasing like a game show sign
+  function bulbs(){ document.querySelectorAll('.marquee').forEach(m=>{ const W=m.offsetWidth, H=m.offsetHeight; if(!W) return; const key=W+'x'+H; if(m.dataset.bk===key) return; m.dataset.bk=key;
+      let box=m.querySelector(':scope > .bulbs'); if(!box){ box=document.createElement('div'); box.className='bulbs'; m.prepend(box); }
+      const inset=innerWidth*0.016, gap=innerWidth*0.024, w=W-2*inset, h=H-2*inset;
+      const nx=Math.max(2,Math.round(w/gap)), ny=Math.max(1,Math.round(h/gap)); const pts=[];
+      for(let i=0;i<nx;i++) pts.push([inset+w*i/nx, inset]); for(let i=0;i<ny;i++) pts.push([inset+w, inset+h*i/ny]);
+      for(let i=0;i<nx;i++) pts.push([inset+w-w*i/nx, inset+h]); for(let i=0;i<ny;i++) pts.push([inset, inset+h-h*i/ny]);
+      box.innerHTML=pts.map(([x,y],i)=>`<i class="p${i%3}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`).join(''); }); }
+  addEventListener('resize', ()=>setTimeout(bulbs,50)); document.fonts && document.fonts.ready.then(()=>bulbs());
   // Photo zoom is drawn on a canvas: CSS scale()+blur on a huge layer goes black in Safari / some GPUs.
   const IMGS={};
   function zimg(kind,id){ const k=kind+':'+id; if(IMGS[k]) return IMGS[k]; const list=kind==='pet'?(Game.C.pets||[]):(Game.C.mysteries||[]); const it=list.find(x=>x.id===id); const im=new Image(); im.onload=()=>zoomFrame(); if(it&&it.img) im.src=it.img; IMGS[k]=im; return im; }

@@ -32,10 +32,10 @@ body.tv.theme-scores,body.tv.theme-lobby{--sky:#6a0d3b;--floor:#3b0d7a;--beam:rg
 
 /* ---------- marquee (bulb) title for round intros ---------- */
 .marquee{position:relative;display:inline-block;padding:4vh 5vw;border-radius:2vw;background:linear-gradient(160deg,#ff3d6e,#7b1fa2 60%,#311b92);box-shadow:0 0 0 .5vw #ffcf40,0 0 4vw #ff3d6e99,inset 0 0 3vw #0006;animation:dropIn .9s cubic-bezier(.2,1.6,.4,1)}
-.marquee::before{content:"";position:absolute;inset:1.2vw;border-radius:1.4vw;
-  background:radial-gradient(circle,#fff8c4 0 .35vw,#ffcf40 .4vw,transparent .55vw) 0 0/2.4vw 2.4vw;
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;padding:1.1vw;animation:bulbs .6s steps(2) infinite}
-@keyframes bulbs{0%{filter:brightness(1.4)}100%{filter:brightness(.55)}}
+.marquee .bulbs{position:absolute;inset:0;pointer-events:none}
+.marquee .bulbs i{position:absolute;width:1vw;height:1vw;margin:-.5vw 0 0 -.5vw;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff 0 18%,#fff3b0 30%,#ffc93c 60%,#c78a00 100%);box-shadow:0 0 .4vw .15vw #ffd95a,0 0 1.4vw .3vw #ffb30088;animation:chase 1.2s linear infinite}
+.marquee .bulbs i.p1{animation-delay:-.4s}.marquee .bulbs i.p2{animation-delay:-.8s}
+@keyframes chase{0%,30%{filter:brightness(1.25);opacity:1}36%,100%{filter:brightness(.35) saturate(.6);opacity:.55;box-shadow:none}}
 @keyframes dropIn{0%{transform:translateY(-60vh) scale(.6);opacity:0}100%{transform:none;opacity:1}}
 .marquee .mt{font-family:'Bungee',sans-serif;font-size:6.5vw;line-height:1;color:#fff;text-shadow:0 .4vw 0 #7a0035,0 0 2vw #fff8;position:relative;white-space:nowrap}
 .marquee .ms{font-family:'Anton';font-size:2vw;letter-spacing:.3em;color:var(--gold);text-transform:uppercase;position:relative;margin-top:1vh}

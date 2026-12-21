@@ -164,7 +164,7 @@
     if(!A || !A.on){
       return `<div class="card" style="text-align:center"><div style="font-size:1.1em;margin-bottom:8px">${plist().filter(p=>p.on).length} players connected</div>
         <button class="gold" data-a="auto.start" style="font-size:1.5em;padding:.9em;width:100%" ${A&&!A.on?'':''}>▶ ${A?'Restart the show from Round 1':'Start the show'}</button>
-        <div class="muted mini" style="margin-top:8px">The show runs itself: timers, reveals, scoring and next rounds are automatic. You only tap ✔ / ✖ when someone buzzes in on Trivia.</div>
+        <div class="muted mini" style="margin-top:8px">The show runs itself: timers, reveals, scoring and next rounds are automatic. You don't need to tap anything after Start.</div>
         ${A?`<div style="margin-top:8px">${btn('▶ Resume auto-pilot here','auto.resume',{},'green')}</div>`:''}</div>`;
     }
     const r=S.rounds[S.phase];
@@ -191,7 +191,7 @@
     else if(S.phase==='wheel') h+=wheelPanel(r);
     else if(S.phase==='trivia') h+=triviaPanel(r);
     else if(S.phase==='cases') h+=casesPanel(r);
-    else if(S.phase==='lobby') h+=`<div class="card">Players join by scanning the QR on the TV. When everyone's in, tap a round above. Suggested order: Price Guess → Survey → Majority → Spin & Solve → Trivia → Scores → Case Finale.</div>`;
+    else if(S.phase==='lobby') h+=`<div class="card">Players join by scanning the QR on the TV. When everyone's in, tap a round above. Suggested order: Price Guess → Survey → Majority → Photo Mystery → Pet or Not? → Case Finale.</div>`;
     else if(S.phase==='scores') h+=`<div class="card">Leaderboard is on the TV.</div>`;
     }
     if(showPlayers) h+=playersPanel();
