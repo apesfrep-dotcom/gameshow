@@ -197,3 +197,6 @@ label.gold{background:linear-gradient(var(--gold),var(--gold2));color:#2b1a00;fo
 .petpick{position:relative;width:120px;overflow:hidden;border-radius:8px;cursor:crosshair;display:inline-block;vertical-align:middle}
 .petpick img{width:100%;height:auto;display:block}
 .petpick i{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#ffcf40;border:2px solid #000;box-shadow:0 0 0 2px #fff}
+.avprev{position:relative}
+.avprev svg{position:relative;z-index:1}
+.avprev.live video{position:absolute;left:21.5%;top:22.9%;width:57%;height:47.5%;object-fit:cover;border-radius:50%;transform:scaleX(-1);z-index:0;background:#222}

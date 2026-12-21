@@ -33,17 +33,33 @@
   function selfie(name, done){
     inSelfie=true; let img=null, view={x:.5,y:.42,z:1.6}, costume=localStorage.getItem('fgs-costume')||Avatar.LIST[Math.floor(Math.random()*Avatar.LIST.length)], emoji=null, face=null;
     const saved=localStorage.getItem('fgs-face');
-    const finish=look=>{ inSelfie=false; done(look); body.innerHTML='<div class="big">Joining…</div>'; };
+    const finish=look=>{ stopCam(); inSelfie=false; done(look); body.innerHTML='<div class="big">Joining…</div>'; };
+    let stream=null;
+    const stopCam=()=>{ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } };
+    const showNoCam=()=>{ const n=$('#nocam'); if(n) n.classList.remove('hidden'); };
     function shoot(){
+      stopCam();
+      const live = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
       body.innerHTML=`<div class="big">Hi ${E(name)}! Selfie time 📸</div>
-        <div class="center muted">Your face goes on the TV when you win (or lose). Everybody takes one. No skipping!</div>
-        <label class="gold huge btnlike">📸 Take my selfie<input id="cam" type="file" accept="image/*" capture="user" hidden></label>
+        <div class="center muted">Put your face in the circle. It goes on the TV when you win (or lose). No skipping!</div>
+        <div class="avprev live" id="pv">${live?'<video id="vid" playsinline muted autoplay></video>':''}${Avatar.svg(null, costume, null, true)}</div>
+        <button class="gold huge" id="snap" ${live?'':'style="display:none"'}>📸 Snap it!</button>
+        <label class="${live?'ghost':'gold'} huge btnlike" id="uplbl">${live?'Use the camera app instead':'📸 Take my selfie'}<input id="cam" type="file" accept="image/*" capture="user" hidden></label>
         ${saved?`<button class="ghost huge" id="reuse">Use my last selfie</button>`:''}
         <div class="center"><a href="#" id="nocam" class="muted hidden" style="font-size:.9em">Camera won't work? Pick an emoji instead</a></div>`;
-      $('#cam').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const im=new Image(); im.onload=()=>{ img=im; emoji=null; view={x:.5,y:.42,z:1.6}; adjust(); }; im.onerror=()=>{ U.toast("Couldn't read that photo. Try again?",3000); $('#nocam').classList.remove('hidden'); }; im.src=URL.createObjectURL(f); };
-      if(saved) $('#reuse').onclick=()=>{ face=saved; emoji=null; img=null; costumes(); };
-      $('#nocam').onclick=e=>{ e.preventDefault(); emojis(); };
-      clearTimeout(shoot.t); shoot.t=setTimeout(()=>{ const n=$('#nocam'); if(n) n.classList.remove('hidden'); }, 20000);
+      $('#cam').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; stopCam(); const im=new Image(); im.onload=()=>{ img=im; emoji=null; view={x:.5,y:.4,z:1.5}; adjust(); }; im.onerror=()=>{ U.toast("Couldn't read that photo. Try again?",3000); showNoCam(); }; im.src=URL.createObjectURL(f); };
+      if(saved) $('#reuse').onclick=()=>{ stopCam(); face=saved; emoji=null; img=null; costumes(); };
+      $('#nocam').onclick=e=>{ e.preventDefault(); stopCam(); emojis(); };
+      clearTimeout(shoot.t); shoot.t=setTimeout(showNoCam, 20000);
+      if(live){
+        navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:720}, height:{ideal:720}}, audio:false}).then(st=>{
+          stream=st; const v=$('#vid'); if(!v){ stopCam(); return; } v.srcObject=st; v.play().catch(()=>{});
+        }).catch(()=>{ $('#snap').style.display='none'; const l=$('#uplbl'); l.className='gold huge btnlike'; l.firstChild.textContent='📸 Take my selfie'; showNoCam(); });
+        $('#snap').onclick=()=>{ const v=$('#vid'); if(!v||!v.videoWidth){ U.toast('Camera is still starting…'); return; }
+          const cv=document.createElement('canvas'); cv.width=v.videoWidth; cv.height=v.videoHeight; const g=cv.getContext('2d');
+          g.translate(cv.width,0); g.scale(-1,1); g.drawImage(v,0,0); // keep it mirrored like the preview
+          stopCam(); const im=new Image(); im.onload=()=>{ img=im; emoji=null; view={x:.5,y:.5,z:1.25}; adjust(); }; im.src=cv.toDataURL('image/jpeg',.9); };
+      }
     }
     function emojis(){
       body.innerHTML=`<div class="big">Pick your emoji</div><div class="emgrid">${EMOJIS.map(e=>`<button data-e="${e}">${e}</button>`).join('')}</div><button class="ghost" id="back">← Try the camera again</button>`;
@@ -51,19 +67,25 @@
       $('#back').onclick=shoot;
     }
     function adjust(){
-      body.innerHTML=`<div class="big">Line up your face</div><div class="center muted">Drag to move it into the circle. Slide to zoom.</div>
-        <div class="avprev" id="pv"></div><input id="zm" type="range" min="1" max="4" step="0.05" value="${view.z}">
+      body.innerHTML=`<div class="big">Line it up</div><div class="center muted">Drag your face into the circle. Pinch or slide to zoom.</div>
+        <div class="avprev" id="pv"></div><input id="zm" type="range" min="1" max="5" step="0.02" value="${view.z}">
         <button class="gold huge" id="ok">Looks good →</button><button class="ghost" id="again">Retake</button>`;
-      const draw=()=>{ face=Avatar.crop(img, view); $('#pv').innerHTML=Avatar.svg(face, costume); };
+      const pv=$('#pv'); const iw=img.naturalWidth, ih=img.naturalHeight;
+      const draw=()=>{ face=Avatar.crop(img, view); pv.innerHTML=Avatar.svg(face, costume); $('#zm').value=view.z; };
       draw();
-      const pv=$('#pv'); let drag=null;
-      const pt=e=>{ const t=e.touches?e.touches[0]:e; return {x:t.clientX,y:t.clientY}; };
-      const down=e=>{ drag={p:pt(e), v:{...view}}; e.preventDefault(); };
-      const move=e=>{ if(!drag) return; const q=pt(e), w=pv.clientWidth*.5; const k=1/(view.z*w/ (Math.min(img.naturalWidth,img.naturalHeight)) ) ;
-        const minS=Math.min(img.naturalWidth,img.naturalHeight);
-        view.x=Math.max(0,Math.min(1, drag.v.x-(q.x-drag.p.x)*k/img.naturalWidth)); view.y=Math.max(0,Math.min(1, drag.v.y-(q.y-drag.p.y)*k/img.naturalHeight)); draw(); e.preventDefault(); };
-      pv.addEventListener('touchstart',down,{passive:false}); pv.addEventListener('touchmove',move,{passive:false}); pv.addEventListener('mousedown',down); window.onmousemove=move; window.onmouseup=pv.ontouchend=()=>drag=null;
-      $('#zm').oninput=e=>{ view.z=+e.target.value; draw(); };
+      // 1 screen px on the preview = (crop side) / (circle diameter in px) image px. Circle = half the preview width.
+      const imgPerPx=()=> (Math.min(iw,ih)/view.z) / (pv.clientWidth*0.5);
+      const clamp=()=>{ const half=Math.min(iw,ih)/view.z/2; view.x=Math.max(half/iw,Math.min(1-half/iw,view.x)); view.y=Math.max(half/ih,Math.min(1-half/ih,view.y)); };
+      let drag=null, pinch=null;
+      const dist=t=>Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
+      pv.addEventListener('touchstart',e=>{ if(e.touches.length===2){ pinch={d:dist(e.touches), z:view.z}; drag=null; } else if(e.touches.length===1){ drag={x:e.touches[0].clientX,y:e.touches[0].clientY,vx:view.x,vy:view.y}; } e.preventDefault(); },{passive:false});
+      pv.addEventListener('touchmove',e=>{ if(pinch && e.touches.length===2){ view.z=Math.max(1,Math.min(5,pinch.z*dist(e.touches)/pinch.d)); clamp(); draw(); }
+        else if(drag && e.touches.length===1){ const k=imgPerPx(); view.x=drag.vx-(e.touches[0].clientX-drag.x)*k/iw; view.y=drag.vy-(e.touches[0].clientY-drag.y)*k/ih; clamp(); draw(); } e.preventDefault(); },{passive:false});
+      pv.addEventListener('touchend',e=>{ if(e.touches.length<2) pinch=null; if(!e.touches.length) drag=null; });
+      pv.onmousedown=e=>{ drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y}; e.preventDefault(); };
+      window.onmousemove=e=>{ if(!drag) return; const k=imgPerPx(); view.x=drag.vx-(e.clientX-drag.x)*k/iw; view.y=drag.vy-(e.clientY-drag.y)*k/ih; clamp(); draw(); };
+      window.onmouseup=()=>drag=null;
+      $('#zm').oninput=e=>{ view.z=+e.target.value; clamp(); draw(); };
       $('#ok').onclick=()=>{ try{ localStorage.setItem('fgs-face', face); }catch(e){} costumes(); };
       $('#again').onclick=shoot;
     }

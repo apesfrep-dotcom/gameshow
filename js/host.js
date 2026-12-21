@@ -144,6 +144,7 @@
       <div style="margin-top:10px"><b>Volume</b> <span class="muted mini">(plays on the TV)</span>
         <div class="row"><span style="width:5em">🎵 Music</span><input type="range" min="0" max="1" step="0.05" value="${(S.vol&&S.vol.music)??0.5}" class="grow" style="padding:0" onchange="act('volume',{music:+this.value})">
           <button onclick="act('volume',{musicOn:${!(S.vol&&S.vol.musicOn===false)?'false':'true'}})">${S.vol&&S.vol.musicOn===false?'Unmute':'Mute'}</button></div>
+        <div class="row"><span style="width:5em">🎶 Songs</span>${[['spotify','Spotify'],['mine','My songs'],['off','Off'],['synth','Built-in']].map(([k,l])=>`<button class="${((S.vol&&S.vol.src)||(C&&C.spotify?'spotify':'mine'))===k?'gold':''}" onclick="act('volume',{src:'${k}'})">${l}</button>`).join('')}<button onclick="act('sound',{name:'nextSong'})">⏭ Skip song</button></div>
         <div class="row"><span style="width:5em">🔔 Effects</span><input type="range" min="0" max="1" step="0.05" value="${(S.vol&&S.vol.sfx)??0.8}" class="grow" style="padding:0" onchange="act('volume',{sfx:+this.value})"></div></div>
       <div class="row mini" style="margin-top:8px">Sounds: ${['fanfare','ding','buzz','bankrupt','phone','reveal','applause','drumroll'].map(s=>btn(s,'sound',{name:s})).join('')}</div></div>`;
   }

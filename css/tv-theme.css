@@ -155,8 +155,7 @@ body.tv.theme-photo{--sky:#4e342e;--floor:#263238;--beam:rgba(255,230,200,.3)}
 @keyframes eq{0%{height:10%}100%{height:100%}}
 .notes{font-size:6vw;text-align:center;color:#fff;text-shadow:0 0 2vw #ffcf40;margin-top:2vh}
 .mystery{width:100%;aspect-ratio:4/5;max-height:70vh;overflow:hidden;border-radius:1.5vw;box-shadow:0 0 0 .5vw #ffcf40,0 2vw 4vw #000c;background:#000;margin:auto}
-.mystery img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
-.theme-pet .mystery img{object-position:50% 50%}
+.mystery canvas{width:100%;height:100%;display:block}
 /* ---- avatars + face spotlight ---- */
 .avatar{display:block;width:100%;height:100%;overflow:visible}
 i.mini{display:inline-block;width:2.2vw;height:2.64vw;vertical-align:middle;margin-right:.4vw;font-style:normal}
@@ -185,3 +184,22 @@ i.mini{display:inline-block;width:2.2vw;height:2.64vw;vertical-align:middle;marg
 .joinqr img{width:7vw;height:7vw;display:block;background:#fff;border-radius:.3vw;margin-bottom:.3vw}
 .newgame{position:fixed;left:9vw;bottom:.6vh;z-index:30;font-size:.85vw;padding:.2vw .7vw;background:#0008;color:#fff9;border:1px solid #fff3;border-radius:99px;opacity:.45;cursor:pointer}
 .newgame:hover{opacity:1}
+#spotbox{position:fixed;right:1vw;bottom:6.5vh;width:22vw;z-index:19;opacity:.85;border-radius:12px;overflow:hidden;box-shadow:0 .5vw 2vw #000a}
+/* ---- production polish ---- */
+#snow{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.6}
+.intro{position:relative}
+.intro .rays{position:absolute;left:50%;top:38%;width:160vw;height:160vw;margin:-80vw 0 0 -80vw;z-index:-1;background:repeating-conic-gradient(from 0deg,#ffffff14 0 6deg,transparent 6deg 18deg);animation:spin 40s linear infinite;mask-image:radial-gradient(circle,#000 0,transparent 45%);-webkit-mask-image:radial-gradient(circle,#000 0,transparent 45%)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.intro .kicker{font-family:'Oswald';font-weight:700;font-style:italic;font-size:2.6vw;letter-spacing:.15em;text-transform:uppercase;color:#fff;text-shadow:0 0 1.5vw #ffcf40;margin-bottom:2vh;animation:kick .7s both}
+@keyframes kick{0%{opacity:0;letter-spacing:1em;filter:blur(8px)}100%{opacity:1}}
+.intro .marquee{animation:dropIn .9s .45s cubic-bezier(.2,1.6,.4,1) both, flashIn 1.4s .45s both}
+@keyframes flashIn{0%,20%{filter:brightness(3)}100%{filter:none}}
+.intro .rules{animation-delay:1.2s}
+.wipe{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
+.wipe i{position:absolute;top:-20vh;bottom:-20vh;width:70vw;left:-80vw;transform:skewX(-18deg);animation:wipeGo 1.5s cubic-bezier(.7,0,.3,1) forwards}
+.wipe i:nth-child(1){background:#ffcf40;animation-delay:0s}
+.wipe i:nth-child(2){background:#e5194d;animation-delay:.08s}
+.wipe i:nth-child(3){background:#2b0e6e;animation-delay:.16s;width:90vw}
+.wipe b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Bungee';font-size:6vw;color:#fff;text-shadow:0 .4vw 0 #7a0035;opacity:0;animation:wipeTxt 1.5s forwards}
+@keyframes wipeGo{0%{left:-90vw}45%,55%{left:-5vw}100%{left:130vw}}
+@keyframes wipeTxt{0%,35%{opacity:0;transform:scale(.7)}48%,62%{opacity:1;transform:none}75%,100%{opacity:0;transform:scale(1.3)}}

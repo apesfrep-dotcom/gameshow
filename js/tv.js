@@ -63,6 +63,8 @@
     if(name==='fanfare') confetti();
     if(name==='tune'){ const t=CAROLS.find(x=>x.id===data.id); if(t){ stopTune(); stopTune=SFX.playTune(t.notes,t.bpm,3); } return; }
     if(name==='zoom'){ return; }
+    if(name==='nextSong'){ SFX.Playlist.next(); return; }
+    if(name==='intro'){ wipe(data&&data.name); SFX.stinger(); return; }
     if(name==='spot'){ spot(data); return; }
     if(name==='buzz' && ['survey','trivia','wheel'].includes(Game.S.phase)) bigX();
     if(SFX[name]) SFX[name]();
@@ -76,7 +78,7 @@
   function spot(d){ if(!d||!d.pids||!d.pids.length) return; spotQ.push(d); if(spotQ.length>3) spotQ.splice(0,spotQ.length-3); if(!spotBusy) nextSpot(); }
   function nextSpot(){
     const d=spotQ.shift(); const el=$('#spot'); if(!d){ spotBusy=false; el.innerHTML=''; el.className=''; return; }
-    spotBusy=true; const lose=d.kind==='lose';
+    spotBusy=true; const lose=d.kind==='lose'; if(lose) SFX.lose();
     el.className='on '+(lose?'lose':d.kind==='join'?'join':'win');
     el.innerHTML=`<div class="faces">${d.pids.map(pid=>`<div class="sf"><div class="av">${Game.avatar(pid)}</div><div class="snm">${E(Game.nameOf(pid))}</div></div>`).join('')}</div>${d.text?`<div class="stx">${E(d.text)}</div>`:''}`;
     clearTimeout(nextSpot.t); nextSpot.t=setTimeout(()=>{ el.className='out'; setTimeout(nextSpot,350); }, d.kind==='join'?1800:2800);
@@ -94,6 +96,12 @@
     for(const p of parts){ p.x+=p.vx; p.y+=p.vy; p.vy+=.04; p.r+=p.vr; g.save(); g.translate(p.x,p.y); g.rotate(p.r); g.fillStyle=p.c; g.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*2))); g.restore(); }
     cAnim = parts.length ? requestAnimationFrame(tickC) : null; if(!cAnim) g.clearRect(0,0,cv.width,cv.height);
   }
+  // broadcast-style wipe between rounds
+  function wipe(title){ const w=document.createElement('div'); w.className='wipe'; w.innerHTML=`<i></i><i></i><i></i><b>${E(title||'')}</b>`; document.body.appendChild(w); setTimeout(()=>w.remove(),1700); }
+  // light snowfall
+  (()=>{ const c=document.createElement('canvas'); c.id='snow'; document.body.appendChild(c); const g=c.getContext('2d'); let fl=[];
+    const rs=()=>{ c.width=innerWidth; c.height=innerHeight; fl=Array.from({length:90},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:1+Math.random()*2.6,v:.3+Math.random()*.9,w:Math.random()*6})); }; rs(); addEventListener('resize',rs);
+    (function f(){ g.clearRect(0,0,c.width,c.height); g.fillStyle='rgba(255,255,255,.55)'; for(const p of fl){ p.y+=p.v; p.w+=.01; p.x+=Math.sin(p.w)*.4; if(p.y>c.height){ p.y=-5; p.x=Math.random()*c.width; } g.beginPath(); g.arc(p.x,p.y,p.r,0,6.3); g.fill(); } requestAnimationFrame(f); })(); })();
   function bigX(){ const l=$('#xlayer'); l.innerHTML='<div class="bigX"><span>✕</span></div>'; clearTimeout(bigX.t); bigX.t=setTimeout(()=>l.innerHTML='',1400); }
 
   // ---------- common pieces ----------
@@ -107,7 +115,8 @@
   }
   function frame(S,C,round,inner,hl){ return header(S,C,round)+`<main>${inner}</main>`+ticker(S,hl); }
   const ROUND_NO=Object.fromEntries(Game.PLAN.map((x,i)=>[x[0],i+1]));
-  function intro(kind){ const i=ROUND_INFO[kind]; return `<div class="intro"><div class="marquee"><div class="ms">Round ${ROUND_NO[kind]||''}</div><div class="mt">${E(i.name)}</div></div><div class="rules">${E(i.rules)}</div></div>`; }
+  const KICK=['And now…','Get ready for…','Next up…','It\'s time for…','Here we go!'];
+  function intro(kind){ const i=ROUND_INFO[kind]; return `<div class="intro"><div class="rays"></div><div class="kicker">${KICK[(ROUND_NO[kind]||0)%KICK.length]}</div><div class="marquee"><div class="ms">Round ${ROUND_NO[kind]||''}</div><div class="mt">${E(i.name)}</div></div><div class="rules">${E(i.rules)}</div></div>`; }
   function waitingChips(S, answered){ return `<div class="waiting">${Game.plist().filter(p=>p.on).map(p=>`<span class="${answered[p.pid]!==undefined?'done':''}">${E(p.name)}</span>`).join('')}</div>`; }
 
   // ---------- screens ----------
@@ -228,7 +237,8 @@
       visual=`<div class="eq ${r.stage==='answer'?'on':''}">${Array.from({length:14},(_,i)=>`<i style="animation-delay:${(i*0.13)%0.9}s"></i>`).join('')}</div><div class="notes">${r.stage==='answer'?'♪ ♫ ♪ ♫':'🎵'}</div>`;
     } else {
       const ph=(kind==='pet'?(C.pets||[]):(C.mysteries||[])).find(x=>x.id===r.itemId)||{};
-      visual=`<div class="mystery"><img src="${ph.img||''}" data-stage="${r.stage}" data-start="${r.startAt||0}" data-dur="${r.dur||20000}" data-z="${(r.zoom&&r.zoom.Z)||7}" data-blur="${(r.zoom&&r.zoom.blur)||0}" data-ease="${(r.zoom&&r.zoom.ease)||1}" data-rv="${r.revealAt||0}" data-cap="${r.zoom&&r.zoom.cap!=null?r.zoom.cap:1}" style="transform-origin:${r.zoom?r.zoom.x:50}% ${r.zoom?r.zoom.y:40}%${kind==='pet'&&r.zoom?`;object-position:${r.zoom.x}% ${r.zoom.y}%`:''}"></div>`;
+      const z=r.zoom||{x:50,y:40,Z:7};
+      visual=`<div class="mystery"><canvas data-id="${E(r.itemId)}" data-kind="${kind}" data-stage="${r.stage}" data-start="${r.startAt||0}" data-dur="${r.dur||20000}" data-z="${z.Z||7}" data-blur="${z.blur||0}" data-ease="${z.ease||1}" data-tx="${z.x}" data-ty="${z.y}" data-ox="${kind==='pet'?z.x:50}" data-oy="${kind==='pet'?z.y:30}"></canvas></div>`;
     }
     return frame(S,C,title,`<div class="quick"><div>${visual}</div><div><div class="q" style="font-size:2.6vw;margin-bottom:1vh">${kind==='tune'?'Name that carol!':kind==='pet'?'Which pet is this?':'Who is this?'}</div>${opts}${res}${reveal?`<div class="flash">${E(r.answerText||r.options[r.correct]+'!')}</div>`:''}</div></div>`);
   }
@@ -276,34 +286,63 @@
     mood(S);
     if(html===lastKey) return; lastKey=html;
     stage.innerHTML=html;
-    const mi=document.querySelector('.mystery img');
-    if(mi) zoomFrame();
+    if(document.querySelector('.mystery canvas')) zoomFrame();
     requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.pollopt .fill').forEach(f=>f.style.width=f.dataset.w+'%')));
     const slot=document.getElementById('wheelSlot'); if(slot) slot.appendChild(wheel);
   }
   Game.on('change', render);
   // Photo Mystery zoom: driven per frame so harder photos can ease out slowly and un-blur
+  // Photo zoom is drawn on a canvas: CSS scale()+blur on a huge layer goes black in Safari / some GPUs.
+  const IMGS={};
+  function zimg(kind,id){ const k=kind+':'+id; if(IMGS[k]) return IMGS[k]; const list=kind==='pet'?(Game.C.pets||[]):(Game.C.mysteries||[]); const it=list.find(x=>x.id===id); const im=new Image(); im.onload=()=>zoomFrame(); if(it&&it.img) im.src=it.img; IMGS[k]=im; return im; }
   function zoomFrame(){
-    const mi=document.querySelector('.mystery img'); if(!mi) return;
-    const d=mi.dataset, Z=+d.z||7, B=+d.blur||0, ease=+d.ease||1;
-    if(d.stage==='reveal' && d.cap==='0'){ const k=Math.min(1,(Date.now()-(+d.rv||0))/1600), e=1-Math.pow(1-k,3); mi.style.transform=`scale(${Z-(Z-1)*e})`; if(k<1) requestAnimationFrame(zoomFrame); return; }
-    let p = d.stage==='reveal' ? 1 : d.stage==='answer' ? Math.min(1,Math.max(0,(Date.now()-(+d.start))/(+d.dur||20000))) : 0;
-    const cap=d.cap!=null&&d.cap!==''?+d.cap:1; const q=d.stage==='reveal'?1:Math.min(cap,Math.pow(p,ease));
-    mi.style.transform=`scale(${Z-(Z-1)*q})`;
-    mi.style.filter = B ? `blur(${(B*(1-q)).toFixed(1)}px) grayscale(${(1-q).toFixed(2)})` : '';
+    const cv=document.querySelector('.mystery canvas'); if(!cv) return;
+    const d=cv.dataset, Z=+d.z||7, B=+d.blur||0, ease=+d.ease||1;
+    const im=zimg(d.kind,d.id);
+    const W=Math.round(cv.clientWidth*(devicePixelRatio||1)), H=Math.round(cv.clientHeight*(devicePixelRatio||1));
+    if(cv.width!==W) cv.width=W; if(cv.height!==H) cv.height=H;
+    const p = d.stage==='reveal' ? 1 : d.stage==='answer' ? Math.min(1,Math.max(0,(Date.now()-(+d.start))/(+d.dur||20000))) : 0;
+    const q = Math.pow(p,ease), zz = Z-(Z-1)*q;
+    const g=cv.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.fillStyle='#000'; g.fillRect(0,0,W,H);
+    if(im.complete && im.naturalWidth){
+      const iw=im.naturalWidth, ih=im.naturalHeight, c=Math.max(W/iw,H/ih), dw=iw*c, dh=ih*c;
+      const dx=(W-dw)*(+d.ox/100), dy=(H-dh)*(+d.oy/100), Ox=W*(+d.tx/100), Oy=H*(+d.ty/100);
+      g.translate(Ox,Oy); g.scale(zz,zz); g.translate(-Ox,-Oy); g.imageSmoothingQuality='high'; g.drawImage(im,dx,dy,dw,dh);
+    }
+    cv.style.filter = B ? `blur(${(B*(1-q)).toFixed(1)}px) grayscale(${(1-q).toFixed(2)})` : '';
     if(d.stage==='answer' && p<1) requestAnimationFrame(zoomFrame);
   }
+  addEventListener('resize', ()=>zoomFrame());
+
+  // ---------- Spotify playlist (official embed; full songs when signed in to Spotify in this browser) ----------
+  const Spot = (() => {
+    let api=null, ctl=null, cur=null, wanted=null, loading=false, started=false;
+    const uriOf=link=>{ const m=String(link||'').match(/(playlist|album|track)[/:]([A-Za-z0-9]+)/); return m?`spotify:${m[1]}:${m[2]}`:null; };
+    function boot(){ if(loading||api) return; loading=true; window.onSpotifyIframeApiReady=a=>{ api=a; sync(); }; const s=document.createElement('script'); s.src='https://open.spotify.com/embed/iframe-api/v1'; s.async=true; document.head.appendChild(s); }
+    function sync(){
+      let box=document.getElementById('spotbox'); const uri=uriOf(wanted);
+      if(!uri){ if(ctl){ try{ ctl.pause(); }catch(e){} } if(box) box.style.display='none'; return; }
+      if(!api){ boot(); return; }
+      if(!box){ box=document.createElement('div'); box.id='spotbox'; box.innerHTML='<div id="spotembed"></div>'; document.body.appendChild(box); }
+      box.style.display='';
+      if(!ctl){ api.createController(document.getElementById('spotembed'), {uri, width:'100%', height:80}, c=>{ ctl=c; cur=uri; if(started) try{ c.play(); }catch(e){} }); return; }
+      if(cur!==uri){ cur=uri; ctl.loadUri(uri); if(started) ctl.play(); }
+    }
+    return { want(link){ if(link===wanted) return; wanted=link; sync(); }, gesture(){ started=true; if(ctl) try{ ctl.play(); }catch(e){} } };
+  })();
 
   // ---------- music mood ----------
   function mood(S){
-    const v=S.vol||{music:0.5,sfx:0.8,musicOn:true}; SFX.setVolume(v); SFX.Music.setOn(v.musicOn!==false);
+    const v=S.vol||{music:0.5,sfx:0.8,musicOn:true}; SFX.setVolume(v); const src=v.src||(Game.C.spotify?'spotify':'mine'), on=v.musicOn!==false;
+    Spot.want(on && src==='spotify' ? Game.C.spotify : null);
+    SFX.Music.setOn(on && src==='synth'); SFX.Playlist.setOn(on && src==='mine');
     const r=S.rounds[S.phase];
     let m='bed';
     if(['lobby','scores'].includes(S.phase) || (r && (r.stage==='intro'||r.stage==='pick'))) m='main';
     if(S.deadline && S.deadlineShow) m='think';
     if(S.phase==='wheel' && r && r.sub==='spinning') m='bed';
     if(S.phase==='tune' && r && r.stage==='answer') m='off';
-    SFX.Music.setMode(m);
+    SFX.Music.setMode(m); SFX.Playlist.setMode(m);
   }
   setInterval(()=>Game.S && mood(Game.S), 500);
 
@@ -321,7 +360,7 @@
     if(e.key==='m'||e.key==='M'){ const S=Game.S; Game.hostAct({a:'volume', musicOn: !(S.vol&&S.vol.musicOn===false) ? false : true}); }
     if(e.key==='h'||e.key==='H'){ showHostQR=!showHostQR; lastKey=''; render(); }
   });
-  $('#startover').addEventListener('click', ()=>{ SFX.init(); document.documentElement.requestFullscreen?.().catch(()=>{}); $('#startover').classList.add('hidden'); });
+  $('#startover').addEventListener('click', ()=>{ SFX.init(); Spot.gesture(); document.documentElement.requestFullscreen?.().catch(()=>{}); $('#startover').classList.add('hidden'); });
   Game.start();
   // the TV keeps the newest content edited on this device too
   addEventListener('storage', e=>{ if(e.key===CONTENT_KEY) Game.setContent(Content.load(), false); });

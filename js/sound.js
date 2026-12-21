@@ -11,8 +11,12 @@ const SFX = (() => {
     duckGain=ctx.createGain(); duckGain.gain.value=1; duckGain.connect(master);
     musicBus=ctx.createGain(); musicBus.gain.value=vol.music*0.55; musicBus.connect(duckGain);
     noiseBuf=ctx.createBuffer(1, ctx.sampleRate*2, ctx.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-    Music.start();
+    Music.start(); Playlist.load(); loadSamples();
   }
+  // real recorded sounds (CC0, see sfx/CREDITS.md); synth versions are the fallback until these load
+  const BUF={};
+  function loadSamples(){ ['applause','ding','fanfare','win','lose','reveal','stinger','whoosh'].forEach(n=>fetch('sfx/'+n+'.mp3?v=12').then(r=>r.arrayBuffer()).then(a=>ctx.decodeAudioData(a)).then(b=>{ BUF[n]=b; }).catch(()=>{})); }
+  function samp(n, v=1, delay=0){ if(!ctx||!BUF[n]) return false; const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=BUF[n]; g.gain.value=v; s.connect(g); g.connect(sfxBus); s.start(T()+delay); return true; }
   const T=()=>ctx.currentTime;
   function tone(freq, start, dur, type='square', v=0.25, slideTo=null, bus){
     if(!ctx) return; const t=T()+start; const o=ctx.createOscillator(), g=ctx.createGain();
@@ -84,21 +88,39 @@ const SFX = (() => {
     return { start, setMode(m){ mode=m; }, get mode(){ return mode; }, setOn(v){ on=v; } };
   })();
 
+  // ---------------- your own songs (MP3s loaded in the editor) ----------------
+  const Playlist = (() => {
+    let el=null, src=null, gain=null, list=[], idx=0, level=1, want=1, enabled=true, loaded=false;
+    const LEVEL={main:1, bed:0.5, think:0.28, off:0};
+    async function load(){
+      if(typeof Tracks==='undefined') return; const t=await Tracks.list(); list=t.map(x=>({name:x.name, url:URL.createObjectURL(x.blob)}));
+      for(let i=list.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [list[i],list[j]]=[list[j],list[i]]; }
+      loaded=true; if(list.length) play(0);
+    }
+    function ensure(){ if(el||!ctx) return; el=new Audio(); el.crossOrigin='anonymous'; el.onended=()=>play(idx+1); el.onerror=()=>setTimeout(()=>play(idx+1),500);
+      src=ctx.createMediaElementSource(el); gain=ctx.createGain(); gain.gain.value=0; src.connect(gain); gain.connect(musicBus); }
+    function play(i){ if(!list.length) return; ensure(); idx=(i+list.length)%list.length; el.src=list[idx].url; el.play().catch(()=>{}); }
+    function apply(){ if(!gain) return; const v=enabled?want:0; gain.gain.setTargetAtTime(v*1.6, ctx.currentTime, v<level?0.6:1.2); level=v; if(enabled && list.length && el && el.paused && v>0) el.play().catch(()=>{}); }
+    return { load, get count(){ return list.length; }, get loaded(){ return loaded; }, get now(){ return list[idx]&&list[idx].name; },
+      setMode(m){ want=LEVEL[m]??0.5; apply(); }, setOn(v){ enabled=v; apply(); }, next(){ play(idx+1); } };
+  })();
+
   return {
-    init, duck, Music,
+    init, duck, Music, Playlist,
     setVolume(v){ vol=Object.assign(vol,v); if(!ctx) return; sfxBus.gain.setTargetAtTime(vol.sfx,T(),0.05); musicBus.gain.setTargetAtTime(vol.music*0.55,T(),0.1); },
-    ding(){ duck(0.8,0.5); notes([[1318,0,.25],[1760,.08,.45]],'triangle',.3); },
+    ding(){ duck(0.8,0.5); if(samp('ding',0.9)) return; notes([[1318,0,.25],[1760,.08,.45]],'triangle',.3); },
     buzz(){ duck(0.9,0.3); tone(110,0,.6,'sawtooth',.3); tone(116,0,.6,'sawtooth',.25); },
     buzzIn(){ duck(1.2,0.3); tone(880,0,.12,'square',.25); tone(1175,.1,.25,'square',.25); },
     tick(){ tone(2000,0,.03,'square',.08); },
-    reveal(){ duck(1.4,0.35); drumroll(0.9); notes([[523,.95,.12],[659,1.05,.12],[784,1.15,.3]],'triangle',.3); },
-    fanfare(){ duck(3,0.2); notes([[523,0,.15],[659,.15,.15],[784,.3,.15],[1047,.45,.5],[784,.7,.12],[1047,.82,.7]],'square',.16); notes([[262,0,.3],[330,.3,.3],[392,.45,.9]],'triangle',.2); applause(.5); },
+    reveal(){ duck(1.6,0.35); drumroll(0.9); if(samp('reveal',0.8,0.95)) return; notes([[523,.95,.12],[659,1.05,.12],[784,1.15,.3]],'triangle',.3); },
+    fanfare(){ duck(3.5,0.2); if(samp('fanfare',0.9)){ samp('applause',0.7,0.9); return; } notes([[523,0,.15],[659,.15,.15],[784,.3,.15],[1047,.45,.5],[784,.7,.12],[1047,.82,.7]],'square',.16); notes([[262,0,.3],[330,.3,.3],[392,.45,.9]],'triangle',.2); applause(.5); },
     bankrupt(){ duck(1.5,0.2); tone(400,0,1.1,'sawtooth',.25,60); },
     join(){ notes([[1047,0,.1],[1568,.08,.25]],'triangle',.2); },
-    whoosh(){ noise(0,.45,.15,800,0,null,0.15); },
+    whoosh(){ if(samp('whoosh',0.7)) return; noise(0,.45,.15,800,0,null,0.15); },
     phone(){ duck(3,0.3); notes([[1200,0,.08],[1000,.1,.08],[1200,.2,.08],[1000,.3,.08],[1200,.8,.08],[1000,.9,.08],[1200,1,.08],[1000,1.1,.08]],'square',.15); },
     timeUp(){ duck(1,0.4); notes([[440,0,.2],[349,.2,.45]],'square',.2); },
-    drumroll, applause,
+    drumroll, applause(st=0){ if(samp('applause',0.8,st)) return; applause(st); },
+    win(){ duck(1.5,0.4); samp('win',0.9); }, lose(){ duck(1.5,0.4); samp('lose',0.9); }, stinger(){ duck(1.5,0.3); samp('stinger',1) || noise(0,.45,.15,800,0,null,0.15); samp('whoosh',0.5); },
     playTune(notes, bpm, loops=3){ // returns stop()
       if(!ctx) return ()=>{}; const beat=60/bpm; let t=T()+0.15; const nodes=[];
       for(let l=0;l<loops;l++){ for(const [n,b] of notes){ const f=440*Math.pow(2,(n-69)/12);

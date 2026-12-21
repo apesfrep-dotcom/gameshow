@@ -2,7 +2,7 @@
 (() => {
   const $=s=>document.querySelector(s), E=U.esc;
   let C=Content.load(); let tab=location.hash.slice(1)||'import'; let saveT=null; let imp=null;
-  const TABS=[['import','1. Import questionnaire'],['prizes','Prizes (Price Guess)'],['cases','Case Finale'],['surveys','Family Survey'],['polls','Majority Rules'],['mysteries','Photo Mystery'],['pets','Pet or Not?'],['puzzles','Spin & Solve'],['trivia','Trivia'],['show','Show settings'],['backup','Backup']];
+  const TABS=[['import','1. Import questionnaire'],['prizes','Prizes (Price Guess)'],['cases','Case Finale'],['surveys','Family Survey'],['polls','Majority Rules'],['mysteries','Photo Mystery'],['pets','Pet or Not?'],['music','🎵 Music'],['puzzles','Spin & Solve'],['trivia','Trivia'],['show','Show settings'],['backup','Backup']];
 
   function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ Content.save(C); usage(); }, 250); }
   function usage(){ const n=(localStorage.getItem(CONTENT_KEY)||'').length; $('#usage').textContent=`Stored content: ${(n/1024/1024).toFixed(2)} MB of about 5 MB. ${C.prizes.filter(p=>p.img).length} photos.`; }
@@ -95,6 +95,17 @@
     return h;
   };
 
+  T.music=()=>{ setTimeout(listSongs,0); return `<div class="card"><h3>🎵 Your Christmas music</h3>
+    <p class="muted">Add songs you own (MP3 or M4A files, like Dolly Parton's Christmas album). They play on the TV during the show, louder between rounds and softer during questions.
+    <b>Do this on the TV computer</b>: the songs stay in this browser on this computer only and never go online.</p>
+    <div class="card" style="background:#1db95422"><b>Spotify (real hit songs)</b><div class="muted">Paste a Spotify playlist link, e.g. Christmas Hits. It plays in a little Spotify player on the TV. Sign in to Spotify in the TV computer's browser first to hear full songs, or you'll only get 30-second previews.</div>${inp('spotify','placeholder="https://open.spotify.com/playlist/…"')}</div>
+    <div style="margin-top:10px"><b>Or your own song files</b></div>
+    <label class="pill gold" style="cursor:pointer;display:inline-block;padding:.6em 1em">➕ Add songs<input type="file" accept="audio/*" multiple id="songs" style="display:none"></label>
+    <div id="songlist" style="margin-top:10px" class="muted">Loading…</div>
+    <p class="muted mini">Prefer Spotify? Play it on the TV computer and pick “Off (Spotify)” under Setup &amp; sound on your host phone. Game sound effects still play.</p></div>`; };
+  async function listSongs(){ const el=document.getElementById('songlist'); if(!el) return; const t=await Tracks.list();
+    el.innerHTML = t.length ? t.map(x=>`<div class="row" style="justify-content:space-between"><span>🎶 ${U.esc(x.name)}</span><button data-rmsong="${x.id}">Remove</button></div>`).join('') : 'No songs yet.';
+    el.querySelectorAll('[data-rmsong]').forEach(b=>b.onclick=async()=>{ await Tracks.remove(b.dataset.rmsong); listSongs(); }); }
   T.backup=()=>`<div class="card"><h3>Backup / move content</h3><div class="row"><button class="gold" id="exp">Download backup file</button>
     <label><input type="file" id="impfile" accept=".json,application/json" style="display:none"><span class="pill" style="cursor:pointer;padding:.6em 1em">Load backup file</span></label></div>
     <div class="muted" style="margin-top:8px">Use this to move content between devices without the host panel.</div></div>
@@ -105,6 +116,7 @@
     $('#pane').innerHTML=(T[tab]||T.import)(); usage(); wire();
   }
   function wire(){
+    const sg=document.getElementById('songs'); if(sg) sg.onchange=async()=>{ const fs=[...sg.files]; if(!fs.length) return; U.toast('Adding '+fs.length+' song(s)…'); try{ await Tracks.add(fs); U.toast('Added! Reload the TV page to hear them.',3500); }catch(e){ alert('Could not save those songs: '+e.message); } listSongs(); };
     const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
     on('addPrize',()=>{ C.prizes.push({id:U.uid(), name:'', desc:'', price:0, img:'', use:'price'}); save(); render(); });
     on('addCase',()=>{ C.cases.push({label:'', value:0}); save(); render(); });

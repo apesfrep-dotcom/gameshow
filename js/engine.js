@@ -160,7 +160,7 @@ const Game = (() => {
   function goPhase(ph){
     if(!['lobby','scores','price','survey','poll','tune','wheel','photo','pet','trivia','cases'].includes(ph)) return;
     S.phase=ph;
-    if(ROUND_INFO[ph] && !S.rounds[ph]) S.rounds[ph]=newRound(ph);
+    if(ROUND_INFO[ph] && !S.rounds[ph]){ S.rounds[ph]=newRound(ph); fx('intro', {kind:ph, name:ROUND_INFO[ph].name}); }
     stopToss();
     if(ph==='scores'){ fx('fanfare'); const top=plist().slice().sort((a,b)=>b.score-a.score)[0]; if(top && top.score>0) spot([top.pid],'win','is in the lead!'); }
     changed();
@@ -195,7 +195,7 @@ const Game = (() => {
       case 'auto.skip': S.deadline=Date.now()-1; S.skip=true; break;
       case 'auto.nextRound': clearWait(); endRound(); return;
       case 'sound': fx(m.name); return;
-      case 'volume': { const v=Object.assign({music:0.5,sfx:0.8,musicOn:true}, S.vol||{}); if(m.music!=null) v.music=+m.music; if(m.sfx!=null) v.sfx=+m.sfx; if(m.musicOn!=null) v.musicOn=!!m.musicOn; S.vol=v; } break;
+      case 'volume': { const v=Object.assign({music:0.5,sfx:0.8,musicOn:true}, S.vol||{}); if(m.music!=null) v.music=+m.music; if(m.sfx!=null) v.sfx=+m.sfx; if(m.musicOn!=null) v.musicOn=!!m.musicOn; if(['mine','synth','off'].includes(m.src)) v.src=m.src; S.vol=v; } break;
       default:
         if(S.phase==='price') priceAct(r,m);
         else if(S.phase==='survey') surveyAct(r,m);
@@ -488,6 +488,7 @@ const Game = (() => {
 
   // ================= NAME THAT CAROL + PHOTO MYSTERY (speed multiple choice) =================
   const QUICK_MS=20000;
+  const qms=r=>r.kind==='pet'?10000:QUICK_MS, qpause=(r,ms)=>r.kind==='pet'?Math.round(ms*0.55):ms;
   function quickPick(r, id){
     if(r.kind==='tune'){
       const t=CAROLS.find(x=>x.id===id); if(!t) return false;
@@ -514,7 +515,7 @@ const Game = (() => {
   function quickAct(r,m){
     if(m.a==='quick.pick'){ if(quickPick(r,m.id)) fx('whoosh'); return; }
     if(!r.itemId) return;
-    if(m.a==='quick.open' && r.stage==='show'){ r.stage='answer'; r.startAt=Date.now(); r.dur=QUICK_MS; fx(r.kind==='tune'?'tune':'zoom', {id:r.itemId, dur:QUICK_MS}); }
+    if(m.a==='quick.open' && r.stage==='show'){ r.stage='answer'; r.startAt=Date.now(); r.dur=qms(r); fx(r.kind==='tune'?'tune':'zoom', {id:r.itemId, dur:r.dur}); }
     if(m.a==='quick.reveal' && r.stage==='answer'){ r.stage='reveal'; r.revealAt=Date.now();
       const win=Object.entries(r.results).filter(([,x])=>x>0).map(([p])=>p);
       fx(win.length?'fanfare':'buzz'); if(win.length) spot(win.sort((a,b)=>r.results[b]-r.results[a]).slice(0,3),'win','Got it!'); }
@@ -539,12 +540,12 @@ const Game = (() => {
     if(r.stage==='pick'){
       const list = r.kind==='tune' ? U.shuffle(CAROLS.map(x=>x.id)) : r.kind==='pet' ? (r.petOrder=r.petOrder||U.shuffle((C.pets||[]).map(x=>x.id))) : (C.mysteries||[]).map(x=>x.id);
       const id=list.find(x=>!r.usedIds.includes(x)); if(!id){ endRound(); return; }
-      r.usedIds.push(id); step(r,'quick.pick',{id}); wait(3500); return;
+      r.usedIds.push(id); step(r,'quick.pick',{id}); wait(qpause(r,3500)); return;
     }
-    if(r.stage==='show'){ if(due){ step(r,'quick.open'); wait(QUICK_MS,true); } else if(!waiting) wait(3500); return; }
+    if(r.stage==='show'){ if(due){ step(r,'quick.open'); wait(qms(r),true); } else if(!waiting) wait(qpause(r,3500)); return; }
     if(r.stage==='answer'){ const elig=onPlayers().filter(p=>!(r.lock||[]).includes(p)); const all=elig.length>0 && elig.every(p=>r.picks[p]!==undefined);
-      if(due || all){ step(r,'quick.reveal'); wait(6500); } else if(!waiting) wait(QUICK_MS,true); return; }
-    if(r.stage==='reveal'){ if(!due){ if(!waiting) wait(6500); return; } clearWait(); if(doneItem(r)) endRound(); else { r.stage='pick'; changed(); } }
+      if(due || all){ step(r,'quick.reveal'); wait(qpause(r,6500)); } else if(!waiting) wait(qms(r),true); return; }
+    if(r.stage==='reveal'){ if(!due){ if(!waiting) wait(qpause(r,6500)); return; } clearWait(); if(doneItem(r)) endRound(); else { r.stage='pick'; changed(); } }
   }
 
   // ================= MAJORITY RULES =================
@@ -583,7 +584,7 @@ const Game = (() => {
   // ================= AUTO-PILOT =================
   // The show runs itself: timers close inputs (or close early once everyone answered), reveals happen
   // automatically, and the game moves to the next item/round. The host only judges spoken trivia answers.
-  const PLAN=[['price',5],['survey',3],['poll',4],['tune',5],['photo',9],['pet',99],['trivia',12],['cases',1]];
+  const PLAN=[['price',5],['survey',3],['poll',4],['photo',9],['pet',99],['trivia',12],['cases',1]];
   const FAST=+(new URLSearchParams(location.search).get('fast')||1);
   function wait(ms, show){ S.deadline=Date.now()+ms/FAST; S.deadlineShow=!!show; S.skip=false; changed(); }
   function clearWait(){ S.deadline=null; S.deadlineShow=false; }

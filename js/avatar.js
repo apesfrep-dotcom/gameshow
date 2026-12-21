@@ -58,15 +58,20 @@ const Avatar = (() => {
         <ellipse cx="100" cy="40" rx="46" ry="11" fill="none" stroke="#ffcf40" stroke-width="7"/>
         <path d="M70 172 Q100 186 130 172" stroke="#ffcf40" stroke-width="5" fill="none"/>` },
   };
+  // Art made in Canva (face-in-hole, transparent hole centered at the face circle). SVG above is the fallback.
+  const PNG={santa:'img/costumes/santa.png', elf:'img/costumes/elf.png'};
+  for(const k in PNG) if(COSTUMES[k]) COSTUMES[k].png=PNG[k]+'?v=1';
   const LIST = Object.keys(COSTUMES);
   let n=0;
-  function svg(face, costume, emoji){
+  // hole=true: leave the face circle empty (live camera preview sits behind it)
+  function svg(face, costume, emoji, hole){
     const c = COSTUMES[costume] || COSTUMES.santa; const id='av'+(++n)+Math.random().toString(36).slice(2,6);
-    const inner = face
-      ? `<image href="${face}" x="${CX-R}" y="${CY-R}" width="${R*2}" height="${R*2}" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`
-      : `<circle cx="${CX}" cy="${CY}" r="${R}" fill="#ffe7c4"/><text x="${CX}" y="${CY+2}" font-size="64" text-anchor="middle" dominant-baseline="middle">${U.esc(emoji||'😀')}</text>`;
-    return `<svg class="avatar" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="${id}"><circle cx="${CX}" cy="${CY}" r="${R}"/></clipPath></defs>
-      ${c.back}${inner}<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#0003" stroke-width="2"/>${c.front}</svg>`;
+    const r = c.png ? 57 : R; // PNG holes are a bit larger; the costume masks the rest
+    const inner = hole ? '' : face
+      ? `<image href="${face}" x="${CX-r}" y="${CY-r}" width="${r*2}" height="${r*2}" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`
+      : `<circle cx="${CX}" cy="${CY}" r="${r}" fill="#ffe7c4"/><text x="${CX}" y="${CY+2}" font-size="64" text-anchor="middle" dominant-baseline="middle">${U.esc(emoji||'😀')}</text>`;
+    return `<svg class="avatar" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="${id}"><circle cx="${CX}" cy="${CY}" r="${c.png?57:R}"/></clipPath></defs>
+      ${c.png ? `${inner}<image href="${c.png}" x="0" y="0" width="200" height="240"/>` : `${c.back}${inner}<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#0003" stroke-width="2"/>${c.front}`}</svg>`;
   }
   // Crop an image (File/Blob or <img>) to a square face JPEG data URL. view={x,y,z}: center as 0..1 fraction, zoom >=1.
   function crop(img, view, size=240){
