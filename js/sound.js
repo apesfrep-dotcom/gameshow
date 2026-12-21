@@ -2,11 +2,11 @@
 // nothing copied from real shows).
 const SFX = (() => {
   let ctx=null, master=null, sfxBus=null, musicBus=null, duckGain=null, noiseBuf=null;
-  let vol={music:0.5, sfx:0.8};
+  let vol={music:0.5, sfx:1};
   function init(){
     if(ctx){ if(ctx.state==='suspended') ctx.resume(); return; }
     ctx=new (window.AudioContext||window.webkitAudioContext)();
-    master=ctx.createGain(); master.gain.value=0.9; master.connect(ctx.destination);
+    master=ctx.createGain(); master.gain.value=1; master.connect(ctx.destination);
     sfxBus=ctx.createGain(); sfxBus.gain.value=vol.sfx; sfxBus.connect(master);
     duckGain=ctx.createGain(); duckGain.gain.value=1; duckGain.connect(master);
     musicBus=ctx.createGain(); musicBus.gain.value=vol.music*0.55; musicBus.connect(duckGain);
@@ -31,7 +31,8 @@ const SFX = (() => {
     node.connect(g); g.connect(bus||sfxBus); s.start(t, Math.random()); s.stop(t+dur+0.05);
   }
   const notes=(arr,type='square',v=.2)=>arr.forEach(([f,s,d])=>tone(f,s,d,type,v));
-  function duck(sec=1.6, level=0.25){ if(!ctx) return; const t=T(); duckGain.gain.cancelScheduledValues(t); duckGain.gain.setTargetAtTime(level,t,0.05); duckGain.gain.setTargetAtTime(1,t+sec,0.4); }
+  let onDuck=null;
+  function duck(sec=1.6, level=0.25){ if(onDuck) try{ onDuck(sec); }catch(e){} if(!ctx) return; const t=T(); duckGain.gain.cancelScheduledValues(t); duckGain.gain.setTargetAtTime(level,t,0.05); duckGain.gain.setTargetAtTime(1,t+sec,0.4); }
 
   // ---------------- music ----------------
   const Music = (() => {
@@ -106,7 +107,7 @@ const SFX = (() => {
   })();
 
   return {
-    init, duck, Music, Playlist,
+    init, duck, Music, Playlist, set onDuck(f){ onDuck=f; },
     setVolume(v){ vol=Object.assign(vol,v); if(!ctx) return; sfxBus.gain.setTargetAtTime(vol.sfx,T(),0.05); musicBus.gain.setTargetAtTime(vol.music*0.55,T(),0.1); },
     ding(){ duck(0.8,0.5); if(samp('ding',0.9)) return; notes([[1318,0,.25],[1760,.08,.45]],'triangle',.3); },
     buzz(){ duck(0.9,0.3); tone(110,0,.6,'sawtooth',.3); tone(116,0,.6,'sawtooth',.25); },
