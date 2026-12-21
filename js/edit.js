@@ -129,9 +129,16 @@
       alert(`Imported: ${out.roster.length} names, ${out.polls.length} Majority Rules questions, ${out.surveys.length} surveys, ${out.categories.reduce((s,c)=>s+c.clues.length,0)} trivia clues, ${out.puzzles.length} puzzles.`+(out.warnings.length?'\n\nCheck:\n- '+out.warnings.join('\n- '):'')+'\n\nReview each tab: merge similar survey answers, and trim puzzles.');
     });
     on('exp',()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(C)],{type:'application/json'})); a.download='gameshow-content.json'; a.click(); });
-    const fi=document.getElementById('impfile'); if(fi) fi.onchange=async()=>{ try{ const c=Content.fix(JSON.parse(await fi.files[0].text())); if(confirm('Replace all content on this device with the file?')){ C=c; Content.save(C); render(); } }catch(e){ alert('That file is not a valid backup.'); } };
+    const fi=document.getElementById('impfile'); if(fi) fi.onchange=async()=>{ try{ const c=Content.fix(JSON.parse(await fi.files[0].text())); if(confirm('Replace all content on this device with the file?')){ C=c; Content.save(C); render(); if(confirm('Loaded! Open the TV screen now?')) location.href='tv.html'; } }catch(e){ alert('That file is not a valid backup.'); } };
     on('reset',()=>{ if(confirm('Erase ALL content on this device and restore the samples?')){ localStorage.removeItem(CONTENT_KEY); C=Content.load(); render(); } });
   }
+  document.getElementById('quickload').onchange=async e=>{
+    try{ const c=Content.fix(JSON.parse(await e.target.files[0].text()));
+      if(!confirm(`Load this file? It has ${c.prizes.length} prizes and replaces the content on this computer.`)) return;
+      C=c; if(!Content.save(C)) return; render();
+      if(confirm('Loaded! Open the TV screen now?')) location.href='tv.html';
+    }catch(err){ alert('That file is not a valid content file.'); }
+  };
   addEventListener('storage', e=>{ if(e.key===CONTENT_KEY){ C=Content.load(); } });
   render();
 })();

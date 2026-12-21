@@ -5,7 +5,13 @@
 <link rel="stylesheet" href="css/style.css">
 </head><body class="edit">
 <div class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <a href="index.html"><button class="ghost">← Home</button></a>
+    <a href="tv.html"><button class="gold" style="font-size:1.1em">📺 Open TV screen</button></a>
+  </div>
   <h1>Content editor</h1>
+  <div class="card" style="border-color:var(--gold)"><b>Got a content file?</b> (like gameshow-content.json)
+    <label style="display:inline-block;margin-left:8px"><input type="file" id="quickload" accept=".json,application/json" style="display:none"><span class="pill" style="cursor:pointer;padding:.6em 1em;background:var(--gold);color:#2b1a00;font-weight:700">📂 Load content file</span></label></div>
   <div class="muted">Everything saves automatically on <b>this device</b>. Edit on the TV computer directly, or edit on your phone and use Host panel → Setup → “Send this phone's content to the TV”.</div>
   <div class="tabs" id="tabs"></div>
   <div id="pane"></div>
