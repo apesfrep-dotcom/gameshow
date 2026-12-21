@@ -578,7 +578,7 @@ const Game = (() => {
   // ================= AUTO-PILOT =================
   // The show runs itself: timers close inputs (or close early once everyone answered), reveals happen
   // automatically, and the game moves to the next item/round. The host only judges spoken trivia answers.
-  const PLAN=[['price',5],['survey',3],['poll',4],['tune',5],['wheel',3],['photo',9],['pet',17],['trivia',12],['cases',1]];
+  const PLAN=[['price',5],['survey',3],['poll',4],['tune',5],['wheel',3],['photo',9],['pet',18],['trivia',12],['cases',1]];
   const FAST=+(new URLSearchParams(location.search).get('fast')||1);
   function wait(ms, show){ S.deadline=Date.now()+ms/FAST; S.deadlineShow=!!show; S.skip=false; changed(); }
   function clearWait(){ S.deadline=null; S.deadlineShow=false; }
