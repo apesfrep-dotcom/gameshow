@@ -2,7 +2,7 @@
 (() => {
   const $=s=>document.querySelector(s), E=U.esc;
   const stage=$('#stage'); let showHostQR=false; let lastKey='';
-  const LQ = NET.LOCAL ? '&local' : '';
+  
 
   // ---------- persistent wheel canvas ----------
   const wheel=document.createElement('canvas'); wheel.width=900; wheel.height=900;
@@ -64,7 +64,7 @@
     if(name==='buzz' && ['survey','trivia','wheel'].includes(Game.S.phase)) bigX();
     if(SFX[name]) SFX[name]();
   });
-  Game.on('status', s=>{ $('#status').textContent = s==='ready' ? '' : s; if(s==='ready') render(); });
+  Game.on('status', s=>{ const el=$('#status'); el.textContent = s==='ready' ? '' : s; el.style.cssText = s==='ready' ? '' : 'font-size:1.6vw;opacity:1;background:#000c;padding:.6vh 1vw;border-radius:.5vw;color:#ffcf40'; if(s==='ready'){ lastKey=''; render(); } });
 
   // ---------- confetti + big X ----------
   const cv=$('#confetti'); let parts=[], cAnim=null;
@@ -97,7 +97,7 @@
 
   // ---------- screens ----------
   function lobby(S,C){
-    const url=U.baseUrl()+'play.html?room='+S.code+LQ;
+    const url=U.baseUrl()+'play.html?room='+S.code+NET.linkParams();
     return frame(S,C,'',`<div class="lobby"><div class="qr"><img src="${U.qrImg(url)}" alt="QR"></div>
       <div><div class="logo"><div class="marquee"><div class="mt">${E(C.title)}</div><div class="ms">Live from the living room</div></div></div>
       <p class="sub" style="text-align:left">Scan the code with your phone camera to join.<br><span class="muted">or go to</span> <b>${E(url.replace(/^https?:\/\//,''))}</b></p>
@@ -236,7 +236,7 @@
       default: html=lobby(S,C);
     }
     if(showHostQR || !S.hostSeen){
-      const hurl=U.baseUrl()+'host.html?room='+S.code+'&key='+S.key+LQ;
+      const hurl=U.baseUrl()+'host.html?room='+S.code+'&key='+S.key+NET.linkParams();
       html+=`<div class="hostsetup"><div><b>HOST ONLY</b></div><img src="${U.qrImg(hurl)}"><div>Scan for host controls</div><div class="muted">press H to hide</div></div>`;
     }
     document.body.className='tv theme-'+S.phase;

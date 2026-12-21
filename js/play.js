@@ -13,7 +13,7 @@
   // ---------- entry ----------
   function askRoom(){
     body.innerHTML=`<div class="big">Join the game</div><input id="rc" maxlength="4" placeholder="Room code (on the TV)" style="text-transform:uppercase;text-align:center;font-size:1.6em" autocomplete="off"><button class="gold huge" id="go">Next</button>`;
-    $('#go').onclick=()=>{ room=$('#rc').value.toUpperCase().replace(/[^A-Z]/g,''); if(room.length===4){ history.replaceState(null,'','?room='+room+(NET.LOCAL?'&local':'')); start(); } };
+    $('#go').onclick=()=>{ room=$('#rc').value.toUpperCase().replace(/[^A-Z]/g,''); if(room.length===4){ history.replaceState(null,'','?room='+room+NET.linkParams()); start(); } };
   }
   function askName(roster){
     pid=null;
