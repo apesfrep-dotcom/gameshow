@@ -7,7 +7,9 @@ const SFX = (() => {
     if(ctx){ if(ctx.state==='suspended') ctx.resume(); return; }
     ctx=new (window.AudioContext||window.webkitAudioContext)();
     master=ctx.createGain(); master.gain.value=1; master.connect(ctx.destination);
-    sfxBus=ctx.createGain(); sfxBus.gain.value=vol.sfx; sfxBus.connect(master);
+    // limiter after the effects so a big boost (to sit over Spotify) doesn't distort
+    const lim=ctx.createDynamicsCompressor(); lim.threshold.value=-8; lim.knee.value=4; lim.ratio.value=16; lim.attack.value=0.002; lim.release.value=0.15; lim.connect(master);
+    sfxBus=ctx.createGain(); sfxBus.gain.value=vol.sfx; sfxBus.connect(lim);
     duckGain=ctx.createGain(); duckGain.gain.value=1; duckGain.connect(master);
     musicBus=ctx.createGain(); musicBus.gain.value=vol.music*0.55; musicBus.connect(duckGain);
     noiseBuf=ctx.createBuffer(1, ctx.sampleRate*2, ctx.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;

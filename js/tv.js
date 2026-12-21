@@ -344,7 +344,7 @@
   // (pausing Spotify under SFX was tried and felt worse; it just plays through)
   // ---------- music mood ----------
   function mood(S){
-    const v=S.vol||{music:0.5,sfx:1,musicOn:true}; SFX.setVolume(v); const src=v.src||(Game.C.spotify?'spotify':'mine'), on=v.musicOn!==false;
+    const v=S.vol||{music:0.5,sfx:2,musicOn:true}; SFX.setVolume(v); const src=v.src||(Game.C.spotify?'spotify':'mine'), on=v.musicOn!==false;
     Spot.want(on && src==='spotify' ? Game.C.spotify : null);
     SFX.Music.setOn(on && src==='synth'); SFX.Playlist.setOn(on && src==='mine');
     const r=S.rounds[S.phase];

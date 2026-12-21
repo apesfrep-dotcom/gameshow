@@ -195,7 +195,7 @@ const Game = (() => {
       case 'auto.skip': S.deadline=Date.now()-1; S.skip=true; break;
       case 'auto.nextRound': clearWait(); endRound(); return;
       case 'sound': fx(m.name); return;
-      case 'volume': { const v=Object.assign({music:0.5,sfx:1,musicOn:true}, S.vol||{}); if(m.music!=null) v.music=+m.music; if(m.sfx!=null) v.sfx=+m.sfx; if(m.musicOn!=null) v.musicOn=!!m.musicOn; if(['spotify','mine','synth','off'].includes(m.src)) v.src=m.src; S.vol=v; } break;
+      case 'volume': { const v=Object.assign({music:0.5,sfx:2,musicOn:true}, S.vol||{}); if(m.music!=null) v.music=+m.music; if(m.sfx!=null) v.sfx=Math.max(0,Math.min(3,+m.sfx)); if(m.musicOn!=null) v.musicOn=!!m.musicOn; if(['spotify','mine','synth','off'].includes(m.src)) v.src=m.src; S.vol=v; } break;
       default:
         if(S.phase==='price') priceAct(r,m);
         else if(S.phase==='survey') surveyAct(r,m);
