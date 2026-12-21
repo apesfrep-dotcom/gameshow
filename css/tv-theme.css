@@ -181,3 +181,7 @@ i.mini{display:inline-block;width:2.2vw;height:2.64vw;vertical-align:middle;marg
 #spot.join .av{width:16vw;height:19.2vw}
 @keyframes spotPop{from{transform:scale(.2) translateY(30vh) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-1.2vw) rotate(-4deg)}75%{transform:translateX(1.2vw) rotate(4deg)}}
+.joinqr{position:fixed;left:1vw;bottom:6.5vh;z-index:20;background:#000b;border:.15vw solid #ffcf4088;border-radius:.6vw;padding:.5vw;text-align:center;font-family:'Oswald';font-size:.9vw;color:#ffcf40}
+.joinqr img{width:7vw;height:7vw;display:block;background:#fff;border-radius:.3vw;margin-bottom:.3vw}
+.newgame{position:fixed;left:9vw;bottom:.6vh;z-index:30;font-size:.85vw;padding:.2vw .7vw;background:#0008;color:#fff9;border:1px solid #fff3;border-radius:99px;opacity:.45;cursor:pointer}
+.newgame:hover{opacity:1}

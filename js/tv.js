@@ -266,6 +266,8 @@
       case 'cases': html=cases(S,C,r); break;
       default: html=lobby(S,C);
     }
+    if(S.phase!=='lobby'){ const jurl=U.baseUrl()+'play.html?room='+S.code+NET.linkParams(); html+=`<div class="joinqr"><img src="${U.qrImg(jurl)}"><div>Late? Scan to join</div></div>`; }
+    html+=`<button class="newgame" onclick="if(confirm('Start a brand-new game? Scores and players are cleared.')) Game.hostAct({a:'newGame'})">↺ New game</button>`;
     if(showHostQR || !S.hostSeen){
       const hurl=U.baseUrl()+'host.html?room='+S.code+'&key='+S.key+NET.linkParams();
       html+=`<div class="hostsetup"><div><b>HOST ONLY</b></div><img src="${U.qrImg(hurl)}"><div>Scan for host controls</div><div class="muted">press H to hide</div></div>`;

@@ -25,10 +25,15 @@ const Game = (() => {
 
   function freshState(){ return { v:1, code:U.code(), key:U.uid(6), phase:'lobby', players:{}, order:[], rounds:{}, won:{}, wheelStart:0, created:Date.now() }; }
   function load(){
-    try{ const raw=localStorage.getItem(SKEY); if(raw){ S=JSON.parse(raw); if(S && S.v===1) return; } }catch(e){}
-    S=freshState();
+    let old=null; try{ const raw=localStorage.getItem(SKEY); if(raw){ old=JSON.parse(raw); } }catch(e){}
+    const qs=new URLSearchParams(location.search);
+    const stale = old && old.phase!=='lobby' && Date.now()-(old.savedAt||old.created||0) > 4*3600*1000;
+    if(old && old.v===1 && !qs.has('new') && !stale){ S=old; return; }
+    S=freshState(); if(old && old.code){ S.code=old.code; S.key=old.key; }
+    FACES={}; saveFaces();
+    if(qs.has('new')){ qs.delete('new'); history.replaceState(null,'',location.pathname+(qs.toString()?'?'+qs:'')); }
   }
-  function save(){ try{ localStorage.setItem(SKEY, JSON.stringify(S)); }catch(e){ console.warn(e); } }
+  function save(){ S.savedAt=Date.now(); try{ localStorage.setItem(SKEY, JSON.stringify(S)); }catch(e){ console.warn(e); } }
   // selfies live outside S so host state messages stay small
   const FKEY='fgs-faces-v1'; let FACES={}; try{ FACES=JSON.parse(localStorage.getItem(FKEY)||'{}')||{}; }catch(e){}
   function saveFaces(){ try{ localStorage.setItem(FKEY, JSON.stringify(FACES)); }catch(e){ console.warn(e); } }
