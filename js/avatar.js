@@ -59,7 +59,7 @@ const Avatar = (() => {
         <path d="M70 172 Q100 186 130 172" stroke="#ffcf40" stroke-width="5" fill="none"/>` },
   };
   // Art made in Canva (face-in-hole, transparent hole centered at the face circle). SVG above is the fallback.
-  const PNG={santa:'img/costumes/santa.png', elf:'img/costumes/elf.png'};
+  const PNG={santa:'img/costumes/santa.png', elf:'img/costumes/elf.png', reindeer:'img/costumes/reindeer.png'};
   for(const k in PNG) if(COSTUMES[k]) COSTUMES[k].png=PNG[k]+'?v=1';
   const LIST = Object.keys(COSTUMES);
   let n=0;
