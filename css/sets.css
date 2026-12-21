@@ -107,3 +107,7 @@ body.tv.theme-lobby,body.tv.theme-scores{--sky:#9a0c1c;--floor:#1b6b30;--beam:rg
 .bettally b{color:var(--gold);font-size:2.4vw;margin-left:.6vw}
 .bettally em{font-style:normal;font-family:'Bungee';font-size:1.4vw;color:#ff3b3b;letter-spacing:.2em}
 .bettally.done{font-family:'Oswald';font-weight:700;font-size:1.6vw;color:var(--gold);background:#000a;border-radius:.6vw;padding:.6vh 1.2vw}
+/* center sign text; offset the trailing letter-spacing so spaced-out text is truly centered */
+.marquee{text-align:center}
+.marquee .mt,.marquee .ms{display:block;text-align:center}
+.marquee .ms{padding-left:.3em}
