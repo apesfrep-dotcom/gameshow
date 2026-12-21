@@ -184,7 +184,10 @@ i.mini{display:inline-block;width:2.2vw;height:2.64vw;vertical-align:middle;marg
 .joinqr img{width:7vw;height:7vw;display:block;background:#fff;border-radius:.3vw;margin-bottom:.3vw}
 .newgame{position:fixed;left:9vw;bottom:.6vh;z-index:30;font-size:.85vw;padding:.2vw .7vw;background:#0008;color:#fff9;border:1px solid #fff3;border-radius:99px;opacity:.45;cursor:pointer}
 .newgame:hover{opacity:1}
-#spotbox{position:fixed;right:1vw;bottom:6.5vh;width:22vw;z-index:19;opacity:.85;border-radius:12px;overflow:hidden;box-shadow:0 .5vw 2vw #000a}
+#spotbox{position:fixed;right:1vw;bottom:6.5vh;width:22vw;z-index:19;opacity:.85;border-radius:12px;overflow:hidden;box-shadow:0 .5vw 2vw #000a;transition:all .4s}
+#spotbox .sphint{display:none}
+#spotbox.idle{opacity:1;width:34vw;right:33vw;bottom:40vh;z-index:70;box-shadow:0 0 0 .4vw #1db954,0 0 4vw #1db954aa;background:#111}
+#spotbox.idle .sphint{display:block;font-family:'Oswald';font-size:1.6vw;color:#fff;text-align:center;padding:1vh 1vw;background:#1db954}
 /* ---- production polish ---- */
 #snow{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.6}
 .intro{position:relative}

@@ -324,11 +324,11 @@
       let box=document.getElementById('spotbox'); const uri=uriOf(wanted);
       if(!uri){ if(ctl){ try{ ctl.pause(); }catch(e){} } if(box) box.style.display='none'; return; }
       if(!api){ boot(); return; }
-      if(!box){ box=document.createElement('div'); box.id='spotbox'; box.innerHTML='<div id="spotembed"></div>'; document.body.appendChild(box); }
+      if(!box){ box=document.createElement('div'); box.id='spotbox'; box.className='idle'; box.innerHTML='<div class="sphint">🎵 Click ▶ on the Spotify player to start the music</div><div id="spotembed"></div>'; document.body.appendChild(box); }
       box.style.display='';
       if(!ctl){ const first = tracks().length ? next(true) : uri; api.createController(document.getElementById('spotembed'), {uri:first, width:'100%', height:80}, c=>{ ctl=c; cur=first; if(started) try{ c.play(); }catch(e){}
           // single-track mode: when a song ends, load the next one
-          c.addListener('playback_update', e=>{ const d=e.data||{}; if(queue.length && d.duration>0 && d.isPaused && lastPos>0 && d.position>=d.duration-1500) newSong(); lastPos=d.position||0; }); }); return; }
+          c.addListener('playback_update', e=>{ const d=e.data||{}; const bx=document.getElementById('spotbox'); if(bx) bx.classList.toggle('idle', !!d.isPaused); if(queue.length && d.duration>0 && d.isPaused && lastPos>0 && d.position>=d.duration-1500) newSong(); lastPos=d.position||0; }); }); return; }
       if(!queue.length && cur!==uri){ cur=uri; ctl.loadUri(uri); if(started) ctl.play(); }
     }
     function next(peek){ const q=tracks(); if(!q.length) return null; qi=(qi+1)%q.length; return uriOf(q[qi]); }
