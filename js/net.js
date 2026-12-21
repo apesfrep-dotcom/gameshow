@@ -159,7 +159,7 @@ const NET = (() => {
 
   // Extra query string the TV adds to join/host links so phones use the same relay.
   function linkParams(){ if (LOCAL) return '&local'; if (custom) return '&broker='+encodeURIComponent(custom); return bIdx ? '&b='+bIdx : ''; }
-  const VERSION='v12';
+  const VERSION='v13';
   function info(){ return VERSION+' · relay '+(LOCAL?'local':(custom||BROKERS[bIdx]).replace(/^wss?:\/\//,'').replace(/[:/].*$/,'')); }
   return { serve, join, LOCAL, linkParams, info, VERSION };
 })();

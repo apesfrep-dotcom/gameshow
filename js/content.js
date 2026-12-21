@@ -130,6 +130,7 @@ const DEFAULT_CONTENT = {
     ]},
   ]},
   mysteries: [],      // Photo Mystery: [{id, img (data URL), who, hard?, fx?, fy?}]
+  spotify: 'https://open.spotify.com/playlist/2cDVi6iRxsosQrpXpl6Y6Z', // background music playlist
   pets: [],           // Pet or Not?: [{id, img, name, owner, ours (false = impostor), fx, fy (close-up spot, %)}]
   polls: [            // Majority Rules: multiple-choice questions with vote counts
     {id:'m1', q:'Real tree or fake tree?', options:[{text:'Real',count:4},{text:'Fake',count:3},{text:'Who cares, presents',count:2}]},
