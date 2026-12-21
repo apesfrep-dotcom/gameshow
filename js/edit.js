@@ -98,7 +98,9 @@
   T.music=()=>{ setTimeout(listSongs,0); return `<div class="card"><h3>🎵 Your Christmas music</h3>
     <p class="muted">Add songs you own (MP3 or M4A files, like Dolly Parton's Christmas album). They play on the TV during the show, louder between rounds and softer during questions.
     <b>Do this on the TV computer</b>: the songs stay in this browser on this computer only and never go online.</p>
-    <div class="card" style="background:#1db95422"><b>Spotify (real hit songs)</b><div class="muted">Paste a Spotify playlist link, e.g. Christmas Hits. It plays in a little Spotify player on the TV. Sign in to Spotify in the TV computer's browser first to hear full songs, or you'll only get 30-second previews.</div>${inp('spotify','placeholder="https://open.spotify.com/playlist/…"')}</div>
+    <div class="card" style="background:#1db95422"><b>Spotify (real hit songs)</b><div class="muted">Paste a Spotify playlist link, e.g. Christmas Hits. It plays in a little Spotify player on the TV. Sign in to Spotify in the TV computer's browser first to hear full songs, or you'll only get 30-second previews.</div>${inp('spotify','placeholder="https://open.spotify.com/playlist/…"')}
+      <div style="margin-top:8px"><b>Want a new song at the start of every round?</b> <span class="muted">Spotify's TV player can't skip songs on its own, so give it the song list: in the Spotify desktop app open your playlist, click any song, press Ctrl+A (Cmd+A on Mac), then Ctrl+C (Cmd+C), and paste here.</span></div>
+      <textarea id="sptracks" placeholder="Paste songs here" style="min-height:5em">${(C.spotifyTracks||[]).join('\n')}</textarea><div class="muted mini" id="sptn">${(C.spotifyTracks||[]).length} songs</div></div>
     <div style="margin-top:10px"><b>Or your own song files</b></div>
     <label class="pill gold" style="cursor:pointer;display:inline-block;padding:.6em 1em">➕ Add songs<input type="file" accept="audio/*" multiple id="songs" style="display:none"></label>
     <div id="songlist" style="margin-top:10px" class="muted">Loading…</div>
@@ -116,6 +118,7 @@
     $('#pane').innerHTML=(T[tab]||T.import)(); usage(); wire();
   }
   function wire(){
+    const spt=document.getElementById('sptracks'); if(spt) spt.oninput=()=>{ C.spotifyTracks=[...new Set((spt.value.match(/(?:open\.spotify\.com\/track\/|spotify:track:)[A-Za-z0-9]+/g)||[]).map(x=>'https://open.spotify.com/track/'+x.split(/[\/:]/).pop()))]; save(); const n=document.getElementById('sptn'); if(n) n.textContent=C.spotifyTracks.length+' songs'; };
     const sg=document.getElementById('songs'); if(sg) sg.onchange=async()=>{ const fs=[...sg.files]; if(!fs.length) return; U.toast('Adding '+fs.length+' song(s)…'); try{ await Tracks.add(fs); U.toast('Added! Reload the TV page to hear them.',3500); }catch(e){ alert('Could not save those songs: '+e.message); } listSongs(); };
     const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
     on('addPrize',()=>{ C.prizes.push({id:U.uid(), name:'', desc:'', price:0, img:'', use:'price'}); save(); render(); });

@@ -64,7 +64,7 @@
     if(name==='tune'){ const t=CAROLS.find(x=>x.id===data.id); if(t){ stopTune(); stopTune=SFX.playTune(t.notes,t.bpm,3); } return; }
     if(name==='zoom'){ return; }
     if(name==='nextSong'){ SFX.Playlist.next(); return; }
-    if(name==='intro'){ wipe(data&&data.name); SFX.stinger(); return; }
+    if(name==='intro'){ wipe(data&&data.name); SFX.stinger(); Spot.newSong(); return; }
     if(name==='spot'){ spot(data); return; }
     if(name==='buzz' && ['survey','trivia','wheel'].includes(Game.S.phase)) bigX();
     if(SFX[name]) SFX[name]();
@@ -316,7 +316,8 @@
 
   // ---------- Spotify playlist (official embed; full songs when signed in to Spotify in this browser) ----------
   const Spot = (() => {
-    let api=null, ctl=null, cur=null, wanted=null, loading=false, started=false;
+    let api=null, ctl=null, cur=null, wanted=null, loading=false, started=false, queue=[], qi=-1, lastPos=0;
+    const tracks=()=>{ const t=(Game.C.spotifyTracks||[]).filter(Boolean); if(t.join()!==queue.src){ queue=t.slice().sort(()=>Math.random()-.5); queue.src=t.join(); qi=-1; } return queue; };
     const uriOf=link=>{ const m=String(link||'').match(/(playlist|album|track)[/:]([A-Za-z0-9]+)/); return m?`spotify:${m[1]}:${m[2]}`:null; };
     function boot(){ if(loading||api) return; loading=true; window.onSpotifyIframeApiReady=a=>{ api=a; sync(); }; const s=document.createElement('script'); s.src='https://open.spotify.com/embed/iframe-api/v1'; s.async=true; document.head.appendChild(s); }
     function sync(){
@@ -325,10 +326,15 @@
       if(!api){ boot(); return; }
       if(!box){ box=document.createElement('div'); box.id='spotbox'; box.innerHTML='<div id="spotembed"></div>'; document.body.appendChild(box); }
       box.style.display='';
-      if(!ctl){ api.createController(document.getElementById('spotembed'), {uri, width:'100%', height:80}, c=>{ ctl=c; cur=uri; if(started) try{ c.play(); }catch(e){} }); return; }
-      if(cur!==uri){ cur=uri; ctl.loadUri(uri); if(started) ctl.play(); }
+      if(!ctl){ const first = tracks().length ? next(true) : uri; api.createController(document.getElementById('spotembed'), {uri:first, width:'100%', height:80}, c=>{ ctl=c; cur=first; if(started) try{ c.play(); }catch(e){}
+          // single-track mode: when a song ends, load the next one
+          c.addListener('playback_update', e=>{ const d=e.data||{}; if(queue.length && d.duration>0 && d.isPaused && lastPos>0 && d.position>=d.duration-1500) newSong(); lastPos=d.position||0; }); }); return; }
+      if(!queue.length && cur!==uri){ cur=uri; ctl.loadUri(uri); if(started) ctl.play(); }
     }
-    return { want(link){ if(link===wanted) return; wanted=link; sync(); }, gesture(){ started=true; if(ctl) try{ ctl.play(); }catch(e){} } };
+    function next(peek){ const q=tracks(); if(!q.length) return null; qi=(qi+1)%q.length; return uriOf(q[qi]); }
+    // fresh song (e.g. at the start of every round), only possible with a pasted track list
+    function newSong(){ if(!ctl || !wanted) return; const u=next(); if(!u) return; cur=u; lastPos=0; ctl.loadUri(u); if(started) ctl.play(); }
+    return { want(link){ if(link===wanted) return; wanted=link; sync(); }, gesture(){ started=true; if(ctl) try{ ctl.play(); }catch(e){} }, newSong };
   })();
 
   // ---------- music mood ----------
