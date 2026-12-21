@@ -10,7 +10,8 @@
 
   if(!room||!key){ root.innerHTML='<div class="card">Open this page by scanning the <b>host QR code</b> on the TV (press H on the TV to show it).</div>'; return; }
   const link=NET.join(room,{
-    status:s=>{ const b=$('#connbar'); if(s){ b.textContent=s; b.classList.remove('hidden'); } else b.classList.add('hidden'); },
+    status:s=>{ const d=$('#dbg'); if(d) d.textContent=(s||'linked, waiting for game data')+' · '+NET.info();
+      const b=$('#connbar'); if(s){ b.textContent=s; b.classList.remove('hidden'); } else b.classList.add('hidden'); },
     open:()=>link.send({t:'join', role:'host', key}),
     data:m=>{
       if(m.t==='state'){ S=m.S; info=m.info; render(); }

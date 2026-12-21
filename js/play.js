@@ -29,9 +29,10 @@
 
   function start(){
     pid=localStorage.getItem(PKEY());
-    body.innerHTML='<div class="big">Connecting…</div><div class="muted center">Make sure the TV page is open.</div>';
+    body.innerHTML='<div class="big">Connecting…</div><div class="muted center">Make sure the TV page is open.</div><div class="muted center" id="dbg" style="font-size:.8em"></div>';
     link=NET.join(room, {
-      status: s=>{ const b=$('#connbar'); if(s){ b.textContent=s; b.classList.remove('hidden'); } else b.classList.add('hidden'); },
+      status: s=>{ const d=$('#dbg'); if(d) d.textContent=(s||'')+' · '+NET.info();
+        const b=$('#connbar'); if(s){ b.textContent=s; b.classList.remove('hidden'); } else b.classList.add('hidden'); },
       open: ()=>{ if(pid) link.send({t:'join', role:'player', pid}); else if(!joined) link.send({t:'hello'}); },
       data: onMsg,
     });

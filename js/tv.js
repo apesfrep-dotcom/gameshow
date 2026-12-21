@@ -64,7 +64,7 @@
     if(name==='buzz' && ['survey','trivia','wheel'].includes(Game.S.phase)) bigX();
     if(SFX[name]) SFX[name]();
   });
-  Game.on('status', s=>{ const el=$('#status'); el.textContent = s==='ready' ? '' : s; el.style.cssText = s==='ready' ? '' : 'font-size:1.6vw;opacity:1;background:#000c;padding:.6vh 1vw;border-radius:.5vw;color:#ffcf40'; if(s==='ready'){ lastKey=''; render(); } });
+  Game.on('status', s=>{ const el=$('#status'); el.textContent = s==='ready' ? NET.info() : s+' · '+NET.info(); el.style.cssText = s==='ready' ? '' : 'font-size:1.6vw;opacity:1;background:#000c;padding:.6vh 1vw;border-radius:.5vw;color:#ffcf40'; if(s==='ready'){ lastKey=''; render(); } });
 
   // ---------- confetti + big X ----------
   const cv=$('#confetti'); let parts=[], cAnim=null;

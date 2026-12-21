@@ -42,7 +42,8 @@ const NET = (() => {
     const c = mqtt.connect(url, { clientId: 'fgs_'+U.uid(12), clean: true, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 10000 });
     c.on('offline', ()=>onStatus('Reconnecting to the game relay…'));
     c.on('reconnect', ()=>onStatus('Reconnecting to the game relay…'));
-    c.on('error', e=>{ console.warn('mqtt error', e && e.message); onStatus('Relay error: '+(e && e.message || 'unknown')); });
+    c.on('error', e=>{ console.warn('mqtt error', e && e.message); onStatus('Relay error ('+url.replace(/^wss?:\/\//,'')+'): '+(e && e.message || 'unknown')); });
+    c.on('close', ()=>{ if(!c.connected) onStatus('Cannot reach the relay '+url.replace(/^wss?:\/\//,'').replace(/[:/].*$/,'')+', retrying…'); });
     return c;
   }
 
@@ -119,7 +120,7 @@ const NET = (() => {
     // keep saying hello until the TV answers; ping so the TV knows we're here
     setInterval(()=>{
       if (!c.connected) return;
-      if (!welcomed) { hello(); h.status('Looking for the TV… is the TV screen open?'); }
+      if (!welcomed) { hello(); h.status('Connected to relay, waiting for the TV to answer… ('+info()+'). Is the TV screen open?'); }
       else { c.publish(up, JSON.stringify({t:'ping'}), {qos:0}); if (Date.now()-last > 15000) { welcomed=false; hello(); } }
     }, 4000);
     document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) { if (!c.connected) c.reconnect(); else { welcomed=false; hello(); } } });
@@ -158,5 +159,7 @@ const NET = (() => {
 
   // Extra query string the TV adds to join/host links so phones use the same relay.
   function linkParams(){ if (LOCAL) return '&local'; if (custom) return '&broker='+encodeURIComponent(custom); return bIdx ? '&b='+bIdx : ''; }
-  return { serve, join, LOCAL, linkParams };
+  const VERSION='v4';
+  function info(){ return VERSION+' · relay '+(LOCAL?'local':(custom||BROKERS[bIdx]).replace(/^wss?:\/\//,'').replace(/[:/].*$/,'')); }
+  return { serve, join, LOCAL, linkParams, info, VERSION };
 })();
