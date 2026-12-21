@@ -521,7 +521,9 @@ const Game = (() => {
       const IMP='🚫 Impostor!';
       const names=[...new Set((C.pets||[]).filter(x=>x.ours!==false && x.name).map(x=>x.name.trim()))];
       const right = pt.ours===false ? IMP : pt.name;
-      const others=U.shuffle(names.filter(n=>n!==right)).slice(0, pt.ours===false?3:2);
+      // impostors can name a look-alike family pet that must appear as a choice (pt.decoy)
+      const decoy = pt.ours===false && pt.decoy && names.find(n=>U.sameName(n,pt.decoy));
+      const others=(decoy?[decoy]:[]).concat(U.shuffle(names.filter(n=>n!==right && n!==decoy))).slice(0, pt.ours===false?3:2);
       const opts = pt.ours===false ? U.shuffle([IMP,...others]) : U.shuffle([right,...others,IMP]);
       Object.assign(r,{itemId:id, options:opts, correct:opts.indexOf(right), lock:[], answerText: pt.ours===false ? 'IMPOSTOR! Not one of ours.' : `That's ${pt.name}!${pt.owner?' ('+pt.owner+"'s)":''}`,
         zoom:{x:pt.fx!=null?pt.fx:50, y:pt.fy!=null?pt.fy:40, Z:pt.z||2.6, blur:30, ease:1.5}});

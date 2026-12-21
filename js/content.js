@@ -157,6 +157,8 @@ const Content = {
     const d=structuredClone(DEFAULT_CONTENT);
     for(const k of Object.keys(d)) if(c[k]===undefined) c[k]=d[k];
     c.pointValues = Object.assign({}, d.pointValues, c.pointValues||{});
+    // look-alike choice for the three impostors added on 12-21 (so a TV with older saved content picks it up)
+    const DECOY={imp_basset:'Maggie', imp_cat:'Oso', imp_pit:'Hank'}; (c.pets||[]).forEach(p=>{ if(DECOY[p.id] && !p.decoy) p.decoy=DECOY[p.id]; });
     if(!c.trivia.categories) c.trivia={categories:[]};
     c.prizes.forEach(p=>{ if(!p.id) p.id=U.uid(); if(!p.use) p.use='price'; });
     c.surveys.forEach(s=>{ if(!s.id) s.id=U.uid(); s.answers.forEach(a=>{ a.alts=a.alts||[]; a.count=+a.count||0; }); });
