@@ -341,7 +341,7 @@
     return { duck, want(link){ if(link===wanted) return; wanted=link; sync(); }, gesture(){ started=true; if(ctl) try{ ctl.play(); }catch(e){} }, newSong };
   })();
 
-  SFX.onDuck=sec=>Spot.duck(sec);
+  // (pausing Spotify under SFX was tried and felt worse; it just plays through)
   // ---------- music mood ----------
   function mood(S){
     const v=S.vol||{music:0.5,sfx:1,musicOn:true}; SFX.setVolume(v); const src=v.src||(Game.C.spotify?'spotify':'mine'), on=v.musicOn!==false;
