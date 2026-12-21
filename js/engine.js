@@ -11,7 +11,7 @@ const ROUND_INFO = {
   photo:  {name:'Photo Mystery', rules:'A family photo slowly zooms out. Who is it? Pick the name on your phone. Faster = more points. If it is YOU, keep quiet and enjoy!'},
   pet:    {name:'Pet or Not?', rules:'A blurry pet slowly comes into focus. Which family pet is it? Careful: some are impostors from the internet! Tap your answer. The faster, the more points.'},
   poll:   {name:'Majority Rules', rules:'The family answered some quick questions. Predict how everyone voted! Pick the most popular answer, or guess the exact percentage.'},
-  cases:  {name:'Case Finale',   rules:'One player. A dozen cases. One big prize. Open cases, field offers from the Banker, and decide: take the deal, or trust your case?'},
+  cases:  {name:'Case Finale',   rules:'The leader takes the hot seat: open presents, hear the Banker, then DEAL or NO DEAL. Everyone else bets on their phone: is the offer better than what is in the case? Every right call scores points!'},
 };
 
 const Game = (() => {
@@ -433,7 +433,7 @@ const Game = (() => {
     const ev=left.reduce((s,c)=>s+(+c.value||0),0)/Math.max(1,left.length);
     const factor=Math.min(0.95, 0.45+0.15*(r.roundIdx||0));
     const target=ev*factor; let closest=null;
-    for(const c of left) if(!closest || Math.abs(c.value-target)<Math.abs(closest.value-target)) closest=c;
+    for(const c of left) if(c.n!==r.mine && (!closest || Math.abs(c.value-target)<Math.abs(closest.value-target))) closest=c;
     return {ev:Math.round(ev), target:Math.round(target), closest: closest?closest.label:''};
   }
   function casesAct(r,m){
@@ -441,7 +441,7 @@ const Game = (() => {
       const pid=m.pid || plist().slice().sort((a,b)=>b.score-a.score)[0]?.pid; if(!pid) return;
       const items=C.cases.filter(c=>c.label); if(items.length<3) return;
       const sh=U.shuffle(items);
-      Object.assign(r,{stage:'pick', player:pid, cases:sh.map((c,i)=>({n:i+1, label:c.label, value:+c.value||0, opened:false})), mine:null, sched:sched(sh.length), roundIdx:0, toOpen:0, offer:null, offers:[], result:null, flash:''});
+      Object.assign(r,{stage:'pick', player:pid, cases:sh.map((c,i)=>({n:i+1, label:c.label, value:+c.value||0, opened:false})), mine:null, sched:sched(sh.length), roundIdx:0, toOpen:0, offer:null, offers:[], result:null, flash:'', bets:{}, betRes:null});
       r.ladder=items.slice().sort((a,b)=>(+a.value)-(+b.value)).map(c=>({label:c.label, value:+c.value||0}));
       fx('whoosh'); return;
     }
@@ -451,8 +451,22 @@ const Game = (() => {
     if(m.a==='cases.award' && r.result){ const p=P(r.player); if(p && !r.awarded){ p.prizes.push(r.result.text); r.awarded=true; fx('fanfare'); spot([r.player],'win','wins '+r.result.text+'!'); } }
   }
   function nextCaseRound(r){ r.roundIdx++; r.offer=null; r.toOpen=r.sched[r.roundIdx]||1; r.stage='open'; r.flash=''; }
+  function betKey(r){ return r.stage==='offer'&&r.offer ? 'o'+(r.offers.length-1) : r.stage==='final' ? 'f' : null; }
+  function valOf(r,label){ const x=(r.ladder||[]).find(c=>c.label===label); return x?x.value:null; }
+  // everyone not in the hot seat bets: offer vs case (or, at the end, their case vs the last case)
+  function settleBets(r){
+    if(r.betRes) return; const mine=r.cases.find(c=>c.n===r.mine); const pts=C.pointValues.caseBet||200; const res={};
+    const add=(pid,ok)=>{ const o=res[pid]||(res[pid]={right:0,total:0,pts:0}); o.total++; if(ok){ o.right++; o.pts+=pts; } };
+    r.offers.forEach((t,i)=>{ const ov=valOf(r,t), mv=mine.value; const b=r.bets['o'+i]; if(!b||ov==null) return;
+      for(const pid in b){ add(pid, b[pid]===0 ? ov>=mv : mv>=ov); } });
+    if(r.bets.f && r.finalOther!=null){ const ov=r.cases.find(c=>c.n===r.finalOther).value; for(const pid in r.bets.f){ add(pid, r.bets.f[pid]===0 ? mine.value>=ov : ov>=mine.value); } }
+    for(const pid in res) if(res[pid].pts) addScore(pid,res[pid].pts,'case bets');
+    r.betRes=res; const winners=Object.keys(res).filter(pid=>res[pid].pts).sort((a,b)=>res[b].pts-res[a].pts);
+    if(winners.length) setTimeout(()=>{ spot(winners.slice(0,4),'win','called it!'); changed(); },3500);
+  }
   function casesIn(r,pid,m){
-    if(pid!==r.player || !r.cases) return;
+    if(!r.cases) return;
+    if(pid!==r.player){ const k=betKey(r); if(k && m.k==='choose' && (m.v===0||m.v===1)){ (r.bets[k]||(r.bets[k]={}))[pid]=m.v; } return; }
     const cs=n=>r.cases.find(c=>c.n===+n);
     if(m.k==='pick' && r.stage==='pick' && cs(m.v)){ r.mine=+m.v; r.stage='open'; r.toOpen=r.sched[0]; r.flash=`${nameOf(pid)} keeps case #${m.v}`; fx('reveal'); }
     else if(m.k==='open' && r.stage==='open'){ const c=cs(m.v); if(!c||c.opened||c.n===r.mine) return;
@@ -460,24 +474,28 @@ const Game = (() => {
       const sorted=r.ladder.map(x=>x.value); const hi = c.value >= sorted[Math.floor(sorted.length*0.66)];
       r.flash=`Case #${c.n}: ${c.label}`; fx(hi?'buzz':'ding');
       const othersLeft=r.cases.filter(x=>!x.opened && x.n!==r.mine).length;
-      if(othersLeft<=1){ r.stage='final'; r.flash+=' … Final decision!'; }
+      if(othersLeft<=1){ r.stage='final'; r.finalOther=r.cases.find(x=>!x.opened && x.n!==r.mine).n; r.flash+=' … Final decision!'; }
       else if(r.toOpen<=0){ r.stage='offer'; r.offer=null; }
     }
     else if(r.stage==='offer' && r.offer && (m.k==='deal'||m.k==='nodeal')){
-      if(m.k==='deal'){ const mine=cs(r.mine); r.result={how:'deal', text:r.offer.text, inCase:mine.label}; r.stage='done'; r.flash='DEAL!'; fx('fanfare'); }
+      if(m.k==='deal'){ const mine=cs(r.mine); r.result={how:'deal', text:r.offer.text, inCase:mine.label}; r.stage='done'; settleBets(r); r.flash='DEAL!'; fx('fanfare'); }
       else { r.flash='NO DEAL!'; fx('whoosh'); nextCaseRound(r); }
     }
     else if(r.stage==='final' && (m.k==='keep'||m.k==='swap')){
       const other=r.cases.find(x=>!x.opened && x.n!==r.mine); const mine=cs(r.mine);
       const final = m.k==='swap'?other:mine; const lost = m.k==='swap'?mine:other;
-      r.result={how:m.k, text:final.label, other:lost.label, caseN:final.n}; r.cases.forEach(c=>c.opened=true); r.stage='done'; r.flash=m.k==='swap'?'Swapped!':'Kept the case!'; fx('fanfare');
+      r.result={how:m.k, text:final.label, other:lost.label, caseN:final.n}; r.cases.forEach(c=>c.opened=true); r.stage='done'; settleBets(r); r.flash=m.k==='swap'?'Swapped!':'Kept the case!'; fx('fanfare');
     }
   }
   function casesUi(r,pid){
     if(!r.cases || r.stage==='intro') return {k:'wait', big:'💼', msg:'The Case Finale is about to begin!'};
     const me=pid===r.player;
-    if(r.stage==='done') return {k:'wait', big:me?'🎁':'👏', msg: me?`You won: ${r.result.text}!`:`${nameOf(r.player)} won: ${r.result.text}`, sub: r.result.how==='deal'?`Your case had: ${r.result.inCase}`:''};
-    if(!me) return {k:'wait', big:'💼', msg:`${nameOf(r.player)} is in the hot seat. Shout your advice!`};
+    if(r.stage==='done'){ const br=r.betRes&&r.betRes[pid];
+      return {k:'wait', big:me?'🎁':'👏', msg: me?`You won: ${r.result.text}!`:`${nameOf(r.player)} won: ${r.result.text}`, sub: (r.result.how==='deal'?`The case had: ${r.result.inCase}. `:'')+(br?`Your bets: ${br.right} of ${br.total} right, +${br.pts} points`:'')}; }
+    if(!me){ const k=betKey(r); const who=nameOf(r.player);
+      if(k==='f'){ const o=r.finalOther; return {k:'choose', head:`Bet! ${who} has case #${r.mine}`, prompt:'Which present has the better prize?', options:[`${who}'s case #${r.mine}`, `The last case #${o}`], mine:r.bets.f?.[pid]}; }
+      if(k) return {k:'choose', head:`Bet! The Banker offers: ${r.offer.text}`, prompt:`Is the offer better than what's in ${who}'s case?`, options:['🤝 The OFFER is better','🎁 The CASE is better'], mine:r.bets[k]?.[pid]};
+      return {k:'wait', big:'🎁', msg:`${who} is in the hot seat!`, sub:"When the Banker calls, you'll bet: is the offer better than their case? Right calls score points."}; }
     const cases=r.cases.map(c=>({n:c.n, opened:c.opened}));
     if(r.stage==='pick') return {k:'cases', head:'Pick YOUR case to keep', cases, mine:null, mode:'pick'};
     if(r.stage==='open') return {k:'cases', head:`Open ${r.toOpen} more case${r.toOpen===1?'':'s'}`, cases, mine:r.mine, mode:'open', flash:r.flash};

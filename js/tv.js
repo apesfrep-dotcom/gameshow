@@ -256,6 +256,11 @@
     if(r.stage==='offer') mid+= r.offer?`<div class="offer">The Banker offers<b>${E(r.offer.text)}</b>DEAL or NO DEAL?</div>`:`<div class="offer"><span class="ring">📞</span> The Banker is calling…</div>`;
     if(r.stage==='final') mid+=`<div class="offer">Final decision: keep case #${r.mine} or swap for the last one?</div>`;
     if(r.stage==='done') mid+=`<div class="offer">${E(Game.nameOf(r.player))} wins<b>${E(r.result.text)}</b>${r.result.how==='deal'?`Their case #${r.mine} had: ${E(r.result.inCase)}`:`The other case had: ${E(r.result.other)}`}</div>`;
+    const bk=r.stage==='offer'&&r.offer?'o'+(r.offers.length-1):r.stage==='final'?'f':null;
+    if(bk){ const b=(r.bets||{})[bk]||{}; const v=Object.values(b); const n0=v.filter(x=>x===0).length, n1=v.length-n0;
+      mid+=`<div class="bettally"><span>${bk==='f'?'Their case':'🤝 Offer'} <b>${n0}</b></span><em>BETS</em><span>${bk==='f'?'Last case':'🎁 Case'} <b>${n1}</b></span></div>`; }
+    if(r.stage==='done' && r.betRes){ const w=Object.entries(r.betRes).filter(([,x])=>x.pts).sort((a,b)=>b[1].pts-a[1].pts);
+      mid+=`<div class="bettally done">${w.length?'Called it: '+w.map(([pid,x])=>`${E(Game.nameOf(pid))} +${x.pts}`).join(' · '):'Nobody called it!'}</div>`; }
     return frame(S,C,'Case Finale',`<div class="cases"><div class="ladder lo">${lo}</div><div>${mid}</div><div class="ladder">${hi}</div></div>`, [r.player]);
   }
 

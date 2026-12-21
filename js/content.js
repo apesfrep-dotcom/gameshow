@@ -141,7 +141,7 @@ const DEFAULT_CONTENT = {
     {label:'Mystery Mug', value:12},{label:'Scratch ticket', value:15},{label:'Phone charger', value:20},{label:'Bluetooth speaker', value:35},
     {label:'Gift card', value:50},{label:'Fancy flashlight', value:60},{label:'Cozy blanket', value:75},{label:'GRAND PRIZE', value:150},
   ],
-  pointValues: { priceWin: 500, priceExact: 500, surveyPerVote: 100, tossup: 1000, vowelCost: 250, minSolve: 500, pollWin: 300 },
+  pointValues: { priceWin: 500, priceExact: 500, surveyPerVote: 100, tossup: 1000, vowelCost: 250, minSolve: 500, pollWin: 300, caseBet: 200 },
 };
 
 const Content = {
