@@ -1,0 +1,259 @@
+// TV renderer
+(() => {
+  const $=s=>document.querySelector(s), E=U.esc;
+  const stage=$('#stage'); let showHostQR=false; let lastKey='';
+  const LQ = NET.LOCAL ? '&local' : '';
+
+  // ---------- persistent wheel canvas ----------
+  const wheel=document.createElement('canvas'); wheel.width=900; wheel.height=900;
+  let rot=0, anim=null;
+  const COLORS=['#e63946','#f4a261','#2a9d8f','#e9c46a','#8338ec','#3a86ff','#ff006e','#06d6a0','#fb5607','#118ab2','#ffbe0b','#8ac926'];
+  const TOP=-Math.PI/2;
+  function drawWheel(){
+    const g=wheel.getContext('2d'), N=Game.WEDGES.length, a=2*Math.PI/N, R=430;
+    g.clearRect(0,0,900,900); g.save(); g.translate(450,450);
+    // outer rim
+    g.beginPath(); g.arc(0,0,R+16,0,2*Math.PI); const rim=g.createRadialGradient(0,0,R,0,0,R+16); rim.addColorStop(0,'#7a4b00'); rim.addColorStop(.5,'#ffe27a'); rim.addColorStop(1,'#7a4b00'); g.fillStyle=rim; g.fill();
+    g.rotate(rot);
+    for(let i=0;i<N;i++){
+      const w=Game.WEDGES[i];
+      g.beginPath(); g.moveTo(0,0); g.arc(0,0,R,i*a,(i+1)*a); g.closePath();
+      const base = w==='BANKRUPT'?'#111': w==='LOSE A TURN'?'#f4f4f4': w===2500?'#d9d9d9': COLORS[i%COLORS.length];
+      const gr=g.createRadialGradient(0,0,60,0,0,R); gr.addColorStop(0,shade(base,-30)); gr.addColorStop(.75,base); gr.addColorStop(1,shade(base,25));
+      g.fillStyle=gr; g.fill(); g.strokeStyle='#0006'; g.lineWidth=2; g.stroke();
+      // text: stacked characters reading from rim toward the hub
+      g.save(); g.rotate((i+.5)*a); g.translate(R-34,0); g.rotate(Math.PI/2);
+      g.fillStyle = w==='LOSE A TURN'||w===2500?'#111':'#fff'; g.textAlign='center'; g.textBaseline='middle';
+      g.shadowColor='#0009'; g.shadowBlur=3;
+      if(typeof w==='number'){ const t=String(w); g.font='900 40px Anton, Oswald, sans-serif'; [...t].forEach((ch,k)=>g.fillText(ch,0,k*38)); }
+      else { const words=w.split(' '); g.font='700 20px Oswald, sans-serif'; let y=0; words.forEach(wd=>{ [...wd].forEach(ch=>{ g.fillText(ch,0,y); y+=19; }); y+=8; }); }
+      g.restore();
+      // peg
+      g.save(); g.rotate(i*a); g.beginPath(); g.arc(R-8,0,6,0,2*Math.PI); g.fillStyle='#fff3c4'; g.fill(); g.strokeStyle='#7a4b00'; g.lineWidth=2; g.stroke(); g.restore();
+    }
+    g.restore();
+    // hub
+    const hub=g.createRadialGradient(435,435,10,450,450,90); hub.addColorStop(0,'#fff6cc'); hub.addColorStop(.6,'#ffcf40'); hub.addColorStop(1,'#8a5a00');
+    g.beginPath(); g.arc(450,450,88,0,2*Math.PI); g.fillStyle=hub; g.fill(); g.lineWidth=6; g.strokeStyle='#5a3a00'; g.stroke();
+    g.fillStyle='#5a2a00'; g.font='400 30px Bungee, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('SPIN',450,436); g.font='700 22px Oswald, sans-serif'; g.fillText('& SOLVE',450,470);
+  }
+  function shade(hex,p){ const n=parseInt(hex.slice(1),16); let r=n>>16,gg=(n>>8)&255,b=n&255; const f=v=>Math.max(0,Math.min(255,Math.round(v+(p/100)*255))); return '#'+[f(r),f(gg),f(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+  function spinTo(spin){
+    const N=Game.WEDGES.length, a=2*Math.PI/N;
+    const jitter=(Math.random()-.5)*a*0.6;
+    const want = TOP-(spin.idx+.5)*a + jitter;           // rot that puts the wedge under the top pointer
+    const TAU=2*Math.PI; let target = want + TAU*Math.ceil((rot-want)/TAU);  // first equivalent >= rot
+    target += TAU*Math.ceil(spin.turns);                  // clockwise extra turns
+    const from=rot, t0=performance.now(), dur=spin.dur; let lastW=-1;
+    cancelAnimationFrame(anim);
+    const step=now=>{
+      const t=Math.min(1,(now-t0)/dur); const e=1-Math.pow(1-t,3.2);
+      rot=from+(target-from)*e; drawWheel();
+      const w=Math.floor((((TOP-rot)%TAU)+TAU)%TAU/a); if(w!==lastW){ lastW=w; SFX.tick(); }
+      if(t<1) anim=requestAnimationFrame(step);
+    };
+    anim=requestAnimationFrame(step);
+  }
+  drawWheel(); document.fonts && document.fonts.ready.then(drawWheel);
+
+  // ---------- effects ----------
+  Game.on('fx', (name, data)=>{
+    if(name==='spin') return spinTo(data);
+    if(name==='join'){ SFX.join(); return; }
+    if(name==='fanfare') confetti();
+    if(name==='buzz' && ['survey','trivia','wheel'].includes(Game.S.phase)) bigX();
+    if(SFX[name]) SFX[name]();
+  });
+  Game.on('status', s=>{ $('#status').textContent = s==='ready' ? '' : s; if(s==='ready') render(); });
+
+  // ---------- confetti + big X ----------
+  const cv=$('#confetti'); let parts=[], cAnim=null;
+  function confetti(){
+    cv.width=innerWidth; cv.height=innerHeight; const cols=['#ffcf40','#ff3d6e','#3a86ff','#2ec27e','#ffffff','#b14cff'];
+    for(let i=0;i<220;i++) parts.push({x:Math.random()*cv.width, y:-20-Math.random()*cv.height*.5, vx:(Math.random()-.5)*4, vy:2+Math.random()*4, r:Math.random()*6.28, vr:(Math.random()-.5)*.3, w:8+Math.random()*10, h:5+Math.random()*6, c:cols[i%cols.length]});
+    if(!cAnim) tickC();
+  }
+  function tickC(){
+    const g=cv.getContext('2d'); g.clearRect(0,0,cv.width,cv.height);
+    parts=parts.filter(p=>p.y<cv.height+30);
+    for(const p of parts){ p.x+=p.vx; p.y+=p.vy; p.vy+=.04; p.r+=p.vr; g.save(); g.translate(p.x,p.y); g.rotate(p.r); g.fillStyle=p.c; g.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*2))); g.restore(); }
+    cAnim = parts.length ? requestAnimationFrame(tickC) : null; if(!cAnim) g.clearRect(0,0,cv.width,cv.height);
+  }
+  function bigX(){ const l=$('#xlayer'); l.innerHTML='<div class="bigX"><span>✕</span></div>'; clearTimeout(bigX.t); bigX.t=setTimeout(()=>l.innerHTML='',1400); }
+
+  // ---------- common pieces ----------
+  function header(S,C,round){
+    return `<header class="bar"><div class="title">${E(C.title)}</div>${round?`<div class="round">${E(round)}</div>`:''}
+      <div class="code">Join: <b>${E(U.baseUrl().replace(/^https?:\/\//,''))}</b> · code <b style="color:var(--gold)">${E(S.code)}</b></div></header>`;
+  }
+  function ticker(S, hl=[]){
+    const ps=Game.plist(); if(!ps.length) return '';
+    return `<div class="ticker">${ps.map(p=>`<span class="p ${p.on?'':'off'} ${hl.includes(p.pid)?'hl':''}">${E(p.name)}<b>${U.fmt(p.score)}</b></span>`).join('')}</div>`;
+  }
+  function frame(S,C,round,inner,hl){ return header(S,C,round)+`<main>${inner}</main>`+ticker(S,hl); }
+  const ROUND_NO={price:1,survey:2,poll:3,wheel:4,trivia:5,cases:6};
+  function intro(kind){ const i=ROUND_INFO[kind]; return `<div class="intro"><div class="marquee"><div class="ms">Round ${ROUND_NO[kind]||''}</div><div class="mt">${E(i.name)}</div></div><div class="rules">${E(i.rules)}</div></div>`; }
+  function waitingChips(S, answered){ return `<div class="waiting">${Game.plist().filter(p=>p.on).map(p=>`<span class="${answered[p.pid]!==undefined?'done':''}">${E(p.name)}</span>`).join('')}</div>`; }
+
+  // ---------- screens ----------
+  function lobby(S,C){
+    const url=U.baseUrl()+'play.html?room='+S.code+LQ;
+    return frame(S,C,'',`<div class="lobby"><div class="qr"><img src="${U.qrImg(url)}" alt="QR"></div>
+      <div><div class="logo"><div class="marquee"><div class="mt">${E(C.title)}</div><div class="ms">Live from the living room</div></div></div>
+      <p class="sub" style="text-align:left">Scan the code with your phone camera to join.<br><span class="muted">or go to</span> <b>${E(url.replace(/^https?:\/\//,''))}</b></p>
+      <div class="players">${Game.plist().map(p=>`<span style="${p.on?'':'opacity:.4'}">${E(p.name)}</span>`).join('') || '<span class="muted" style="background:none">Waiting for players…</span>'}</div></div></div>`);
+  }
+  function scores(S,C){
+    const ps=Game.plist().slice().sort((a,b)=>b.score-a.score);
+    return frame(S,C,'Leaderboard',`<div class="scores">${ps.map((p,i)=>`<div class="line ${i===0?'first':''}"><span class="rk">${i+1}</span><span class="nm">${E(p.name)}<div class="pz">${p.prizes.map(E).join(' · ')}</div></span><span class="sc">${U.fmt(p.score)}</span></div>`).join('')}</div>`);
+  }
+  function price(S,C,r){
+    if(r.stage==='intro'||!r.itemId) return frame(S,C,'Price Guess',intro('price'));
+    const it=C.prizes.find(p=>p.id===r.itemId)||{name:'?',price:0};
+    let right='';
+    if(r.stage==='show') right=`<p class="sub" style="text-align:left">Get ready to bid…</p>`;
+    const pods=(reveal)=>`<div class="podiums">${Game.plist().filter(p=>p.on||r.bids[p.pid]!==undefined).map(p=>{ const b=r.bids[p.pid];
+      const cls = reveal ? (b===undefined?'waiting':b>it.price?'over':p.pid===r.winner?'win':'') : (b===undefined?'waiting':'in');
+      return `<div class="podium ${cls}"><div class="nm">${E(p.name)}</div><div class="bd">${b===undefined?'—':reveal?'$'+U.fmt(b):'✔'}</div></div>`; }).join('')}</div>`;
+    if(r.stage==='bid') right=`${r.note?`<div class="flash">${E(r.note)}</div>`:''}<p class="sub" style="text-align:left">Bid on your phone! Closest without going over.</p>`;
+    if(r.stage==='reveal'||r.stage==='awarded'){
+      right=`<div class="led">${[...('$'+it.price)].map(ch=>`<span>${E(ch)}</span>`).join('')}</div>${r.note&&!r.winner?`<div class="flash">${E(r.note)}</div>`:''}
+        ${r.stage==='awarded'?`<div class="flash" style="margin-top:2vh">${E(Game.nameOf(r.winner))} wins${r.exact?' with an EXACT bid':''}!</div>`:''}`;
+    }
+    const podRow = r.stage==='bid' ? pods(false) : (r.stage==='reveal'||r.stage==='awarded') ? pods(true) : '';
+    return frame(S,C,'Price Guess',`<div style="width:100%"><div class="price"><div class="photo">${it.img?`<img src="${it.img}">`:'<div class="ph">🎁</div>'}</div>
+      <div><div class="name">${E(it.name)}</div><div class="desc">${E(it.desc||'')}</div>${right}</div></div>${podRow}</div>`, r.winner?[r.winner]:[]);
+  }
+  function survey(S,C,r){
+    if(r.stage==='intro'||!r.sid) return frame(S,C,'Family Survey',intro('survey'));
+    const s=C.surveys.find(x=>x.id===r.sid); if(!s) return frame(S,C,'Family Survey','Missing survey');
+    const n=s.answers.length; const rows=Math.ceil(n/2);
+    // column-major order like a real board: 1..rows left, rest right
+    const order=[]; for(let i=0;i<rows;i++){ order.push(i); if(i+rows<n) order.push(i+rows); }
+    const who=i=>Object.entries(r.match).filter(([,x])=>x===i).map(([p])=>Game.nameOf(p));
+    const slots=order.map(i=>{ const a=s.answers[i];
+      return `<div class="slot">${r.shown[i]?`<div class="face shown"><span>${E(a.text)}</span><span class="who">${E(who(i).join(', '))}</span><span class="ct">${a.count}</span></div>`:`<div class="face hiddenf"><span class="n">${i+1}</span></div>`}</div>`; }).join('');
+    let foot='';
+    if(r.stage==='answer') foot=`<p class="sub">Type your answer on your phone!</p>${waitingChips(S,r.answers)}`;
+    if(r.strikes){ const miss=Object.entries(r.answers).filter(([p])=>!(r.match[p]>=0)); foot=`<div class="strikes">${miss.map(([p,t])=>`<span><b>✖</b>${E(Game.nameOf(p))}: "${E(t)}"</span>`).join('')}</div>`; }
+    return frame(S,C,'Family Survey',`<div class="survey"><div class="q">${E(s.q)}</div><div class="sboard">${slots}</div>${foot}</div>`);
+  }
+  function puzzleHtml(answer, rev, solved){
+    // wrap words into rows of max 14 chars
+    const words=answer.split(' '); const rows=[]; let cur='';
+    for(const w of words){ if(!cur) cur=w; else if((cur+' '+w).length<=14) cur+=' '+w; else { rows.push(cur); cur=w; } }
+    if(cur) rows.push(cur);
+    const prev=puzzleHtml.prev||new Set(); const now=new Set();
+    const html=rows.map(row=>`<div class="pr">${[...row].map(ch=>{
+      if(ch===' ') return '<div class="tilebox blank"></div>';
+      if(!/[A-Z0-9]/.test(ch)) return `<div class="tilebox punct">${E(ch)}</div>`;
+      const open = solved || rev.includes(ch) || /[0-9]/.test(ch);
+      if(open) now.add(ch);
+      return open?`<div class="tilebox open ${prev.has(ch)?'':'new'}">${ch}</div>`:'<div class="tilebox cov"></div>';
+    }).join('')}</div>`).join('');
+    puzzleHtml.prev=now; return html;
+  }
+  function wheelScreen(S,C,r){
+    if(r.stage==='intro'||!r.pzId) return frame(S,C,'Spin & Solve',intro('wheel'));
+    const pz=C.puzzles.find(p=>p.id===r.pzId); if(!pz) return frame(S,C,'Spin & Solve','Missing puzzle');
+    const used='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(L=>`<span class="${r.used.includes(L)||(r.mode==='tossup'&&r.rev.includes(L))?'x':''}">${L}</span>`).join('');
+    const board=`<div class="puzzle">${puzzleHtml(pz.answer, r.rev, r.stage==='solved')}<div class="cat">${E(pz.category)}</div></div>`;
+    let info='';
+    if(r.mode==='tossup'){
+      info=`<div class="turninfo">${r.stage==='solved'?'':r.buzz?`<b>${E(Game.nameOf(r.buzz))}</b> is solving…`:'TOSS-UP! Buzz in on your phone when you know it.'}</div>`;
+      return frame(S,C,'Spin & Solve · Toss-Up',`<div style="width:100%">${board}<div class="flash">${E(r.flash||'')}</div>${info}</div>`, r.buzz?[r.buzz]:(r.solvedBy?[r.solvedBy]:[]));
+    }
+    const banks=r.order.map(id=>`<span class="${id===r.turn?'on':''}">${E(Game.nameOf(id))} $${U.fmt(r.bank[id]||0)}</span>`).join('');
+    info=`<div class="flash">${E(r.flash||'')}</div>${r.stage==='play'&&r.turn?`<div class="turninfo"><b>${E(Game.nameOf(r.turn))}</b>, it's your turn!</div>`:''}<div class="used">${used}</div><div class="banks">${banks}</div>`;
+    return frame(S,C,'Spin & Solve',`<div class="wheelwrap"><div id="wheelSlot"><div class="pointer"></div></div><div>${board}${info}</div></div>`, r.turn?[r.turn]:[]);
+  }
+  function trivia(S,C,r){
+    if(r.stage==='intro'||!r.board) return frame(S,C,'Family Trivia',intro('trivia'));
+    const cats=r.board.cats;
+    if(r.stage==='clue'&&r.cur){
+      const q=cats[r.cur.c].clues[r.cur.i];
+      const lock=Game.plist().filter(p=>q.lockout.some(n=>U.sameName(n,p.name))).map(p=>p.name);
+      return frame(S,C,'Family Trivia',`<div class="clue"><div class="meta">${E(cats[r.cur.c].name)} · ${q.value}</div><div class="txt">${E(q.clue)}</div>
+        ${r.showAnswer?`<div class="ans">${E(q.answer)}</div>`:''}
+        ${r.buzz&&!r.showAnswer?`<div class="buzzed">${E(Game.nameOf(r.buzz))}!</div>`:''}
+        ${!r.buzz&&!r.showAnswer?`<div class="meta">${r.buzzOpen?'🔔 BUZZERS OPEN':'Buzzers open after the clue is read'}${lock.length?` · sitting out: ${E(lock.join(', '))}`:''}</div>`:''}</div>`, r.buzz?[r.buzz]:[]);
+    }
+    const cols=cats.length, rows=Math.max(...cats.map(c=>c.clues.length));
+    let cells=cats.map(c=>`<div class="ch">${E(c.name)}</div>`).join('');
+    for(let i=0;i<rows;i++) cells+=cats.map(c=>{ const q=c.clues[i]; return q?`<div class="cell ${q.used?'usedc':''}">${q.value}</div>`:'<div class="cell usedc"></div>'; }).join('');
+    return frame(S,C,'Family Trivia',`<div class="tboard" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:1.3fr repeat(${rows},1fr)">${cells}</div>${r.chooser?`<div style="position:absolute;bottom:.5vh;font-size:1.5vw">${E(Game.nameOf(r.chooser))} has control</div>`:''}`, r.chooser?[r.chooser]:[]);
+  }
+  function poll(S,C,r){
+    if(r.stage==='intro'||!r.qid) return frame(S,C,'Majority Rules',intro('poll'));
+    const q=C.polls.find(x=>x.id===r.qid); if(!q) return frame(S,C,'Majority Rules','Missing question');
+    const pct=Game.pollPct(q); const reveal=r.stage==='reveal';
+    const L='ABCDEFGHIJKL';
+    const opts=q.options.map((o,i)=>{ const tgt=r.mode==='pct'&&i===r.target;
+      const pickers=r.mode==='top'?Object.entries(r.picks).filter(([,v])=>v===i).map(([p])=>Game.nameOf(p)):[];
+      const isTop = reveal && pct[i]===Math.max(...pct);
+      return `<div class="pollopt ${tgt?'tgt':''} ${isTop?'top':''}"><div class="fill" data-w="${reveal?pct[i]:0}"></div>
+        <div class="in"><span class="lt">${L[i]}</span><span style="flex:1">${E(o.text)}${reveal&&pickers.length?`<span style="font-size:1.2vw;opacity:.85"> · ${E(pickers.join(', '))}</span>`:''}</span>${reveal?`<span class="pc">${pct[i]}%</span>`:''}</div></div>`; }).join('');
+    let foot='';
+    if(r.stage==='show') foot=`<p class="sub">${r.mode==='top'?'Which answer did MOST of the family pick?':`What percent picked <b style="color:var(--gold)">${E(q.options[r.target].text)}</b>?`}</p>`;
+    if(r.stage==='answer') foot=`<p class="sub">${r.mode==='top'?'Pick the most popular answer on your phone!':`Guess the % that picked <b style="color:var(--gold)">${E(q.options[r.target].text)}</b>`}</p>${waitingChips(S,r.picks)}`;
+    if(reveal){
+      const guesses = r.mode==='pct' ? `<div class="waiting">${Object.entries(r.picks).sort((a,b)=>Math.abs(a[1]-r.real)-Math.abs(b[1]-r.real)).map(([p,v])=>`<span class="${r.winners.includes(p)?'done':''}">${E(Game.nameOf(p))}: ${v}%</span>`).join('')}</div>`:'';
+      foot=`<div class="flash">${r.winners.length?E(r.winners.map(Game.nameOf).join(', '))+' scored!':'Nobody got it!'}</div>${guesses}`;
+    }
+    return frame(S,C,'Majority Rules',`<div style="width:80vw"><div class="survey"><div class="q">${E(q.q)}</div></div>${opts}${foot}</div>`, reveal?r.winners:[]);
+  }
+  function cases(S,C,r){
+    if(r.stage==='intro'||!r.cases) return frame(S,C,'Case Finale',intro('cases'));
+    const lad=r.ladder||[]; const half=Math.ceil(lad.length/2);
+    const openedLabels=r.cases.filter(c=>c.opened).map(c=>c.label);
+    const used={}; // handle duplicate labels
+    const ladItem=x=>{ const k=x.label; used[k]=(used[k]||0)+1; const gone=openedLabels.filter(l=>l===k).length>=used[k]; return `<div class="${gone&&r.stage!=='done'?'gone':''}">${E(x.label)}</div>`; };
+    const lo=lad.slice(0,half).map(ladItem).join(''), hi=lad.slice(half).map(ladItem).join('');
+    const grid=r.cases.map(c=>c.opened?`<div class="case open">${E(c.label)}</div>`:`<div class="case ${c.n===r.mine?'mine':''}">${c.n}</div>`).join('');
+    let mid=`<div class="casegrid">${grid}</div><div class="flash">${E(r.flash||'')}</div>`;
+    if(r.stage==='pick') mid+=`<p class="sub">${E(Game.nameOf(r.player))}, pick your case!</p>`;
+    if(r.stage==='open') mid+=`<p class="sub">Open ${r.toOpen} more case${r.toOpen===1?'':'s'}</p>`;
+    if(r.stage==='offer') mid+= r.offer?`<div class="offer">The Banker offers<b>${E(r.offer.text)}</b>DEAL or NO DEAL?</div>`:`<div class="offer"><span class="ring">📞</span> The Banker is calling…</div>`;
+    if(r.stage==='final') mid+=`<div class="offer">Final decision: keep case #${r.mine} or swap for the last one?</div>`;
+    if(r.stage==='done') mid+=`<div class="offer">${E(Game.nameOf(r.player))} wins<b>${E(r.result.text)}</b>${r.result.how==='deal'?`Their case #${r.mine} had: ${E(r.result.inCase)}`:`The other case had: ${E(r.result.other)}`}</div>`;
+    return frame(S,C,'Case Finale',`<div class="cases"><div class="ladder lo">${lo}</div><div>${mid}</div><div class="ladder">${hi}</div></div>`, [r.player]);
+  }
+
+  function render(){
+    const S=Game.S, C=Game.C; if(!S) return;
+    document.title=C.title+' – TV';
+    $('#sotitle').textContent=C.title;
+    const r=S.rounds[S.phase];
+    let html;
+    switch(S.phase){
+      case 'scores': html=scores(S,C); break;
+      case 'price': html=price(S,C,r); break;
+      case 'survey': html=survey(S,C,r); break;
+      case 'wheel': html=wheelScreen(S,C,r); break;
+      case 'trivia': html=trivia(S,C,r); break;
+      case 'poll': html=poll(S,C,r); break;
+      case 'cases': html=cases(S,C,r); break;
+      default: html=lobby(S,C);
+    }
+    if(showHostQR || !S.hostSeen){
+      const hurl=U.baseUrl()+'host.html?room='+S.code+'&key='+S.key+LQ;
+      html+=`<div class="hostsetup"><div><b>HOST ONLY</b></div><img src="${U.qrImg(hurl)}"><div>Scan for host controls</div><div class="muted">press H to hide</div></div>`;
+    }
+    document.body.className='tv theme-'+S.phase;
+    if(html===lastKey) return; lastKey=html;
+    stage.innerHTML=html;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.pollopt .fill').forEach(f=>f.style.width=f.dataset.w+'%')));
+    const slot=document.getElementById('wheelSlot'); if(slot) slot.appendChild(wheel);
+  }
+  Game.on('change', render);
+
+  // ---------- startup ----------
+  addEventListener('keydown', e=>{
+    if(e.key==='f'||e.key==='F'){ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
+    if(e.key==='h'||e.key==='H'){ showHostQR=!showHostQR; lastKey=''; render(); }
+  });
+  $('#startover').addEventListener('click', ()=>{ SFX.init(); document.documentElement.requestFullscreen?.().catch(()=>{}); $('#startover').classList.add('hidden'); });
+  Game.start();
+  // the TV keeps the newest content edited on this device too
+  addEventListener('storage', e=>{ if(e.key===CONTENT_KEY) Game.setContent(Content.load(), false); });
+})();
