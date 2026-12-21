@@ -61,11 +61,26 @@
     if(name==='spin') return spinTo(data);
     if(name==='join'){ SFX.join(); return; }
     if(name==='fanfare') confetti();
+    if(name==='tune'){ const t=CAROLS.find(x=>x.id===data.id); if(t){ stopTune(); stopTune=SFX.playTune(t.notes,t.bpm,3); } return; }
+    if(name==='zoom'){ return; }
+    if(name==='spot'){ spot(data); return; }
     if(name==='buzz' && ['survey','trivia','wheel'].includes(Game.S.phase)) bigX();
     if(SFX[name]) SFX[name]();
   });
   Game.on('status', s=>{ const el=$('#status'); el.textContent = s==='ready' ? NET.info() : s+' · '+NET.info(); el.style.cssText = s==='ready' ? '' : 'font-size:1.6vw;opacity:1;background:#000c;padding:.6vh 1vw;border-radius:.5vw;color:#ffcf40'; if(s==='ready'){ lastKey=''; render(); } });
 
+  let stopTune=()=>{};
+  setInterval(()=>{ const S=Game.S; if(!S) return; const r=S.rounds.tune; if(!(S.phase==='tune' && r && r.stage==='answer')){ stopTune(); stopTune=()=>{}; } }, 300);
+  // big face pop-up when someone wins or flubs
+  const spotQ=[]; let spotBusy=false;
+  function spot(d){ if(!d||!d.pids||!d.pids.length) return; spotQ.push(d); if(spotQ.length>3) spotQ.splice(0,spotQ.length-3); if(!spotBusy) nextSpot(); }
+  function nextSpot(){
+    const d=spotQ.shift(); const el=$('#spot'); if(!d){ spotBusy=false; el.innerHTML=''; el.className=''; return; }
+    spotBusy=true; const lose=d.kind==='lose';
+    el.className='on '+(lose?'lose':d.kind==='join'?'join':'win');
+    el.innerHTML=`<div class="faces">${d.pids.map(pid=>`<div class="sf"><div class="av">${Game.avatar(pid)}</div><div class="snm">${E(Game.nameOf(pid))}</div></div>`).join('')}</div>${d.text?`<div class="stx">${E(d.text)}</div>`:''}`;
+    clearTimeout(nextSpot.t); nextSpot.t=setTimeout(()=>{ el.className='out'; setTimeout(nextSpot,350); }, d.kind==='join'?1800:2800);
+  }
   // ---------- confetti + big X ----------
   const cv=$('#confetti'); let parts=[], cAnim=null;
   function confetti(){
@@ -88,10 +103,10 @@
   }
   function ticker(S, hl=[]){
     const ps=Game.plist(); if(!ps.length) return '';
-    return `<div class="ticker">${ps.map(p=>`<span class="p ${p.on?'':'off'} ${hl.includes(p.pid)?'hl':''}">${E(p.name)}<b>${U.fmt(p.score)}</b></span>`).join('')}</div>`;
+    return `<div class="ticker">${ps.map(p=>`<span class="p ${p.on?'':'off'} ${hl.includes(p.pid)?'hl':''}"><i class="mini">${Game.avatar(p.pid)}</i>${E(p.name)}<b>${U.fmt(p.score)}</b></span>`).join('')}</div>`;
   }
   function frame(S,C,round,inner,hl){ return header(S,C,round)+`<main>${inner}</main>`+ticker(S,hl); }
-  const ROUND_NO={price:1,survey:2,poll:3,wheel:4,trivia:5,cases:6};
+  const ROUND_NO=Object.fromEntries(Game.PLAN.map((x,i)=>[x[0],i+1]));
   function intro(kind){ const i=ROUND_INFO[kind]; return `<div class="intro"><div class="marquee"><div class="ms">Round ${ROUND_NO[kind]||''}</div><div class="mt">${E(i.name)}</div></div><div class="rules">${E(i.rules)}</div></div>`; }
   function waitingChips(S, answered){ return `<div class="waiting">${Game.plist().filter(p=>p.on).map(p=>`<span class="${answered[p.pid]!==undefined?'done':''}">${E(p.name)}</span>`).join('')}</div>`; }
 
@@ -101,11 +116,11 @@
     return frame(S,C,'',`<div class="lobby"><div class="qr"><img src="${U.qrImg(url)}" alt="QR"></div>
       <div><div class="logo"><div class="marquee"><div class="mt">${E(C.title)}</div><div class="ms">Live from the living room</div></div></div>
       <p class="sub" style="text-align:left">Scan the code with your phone camera to join.<br><span class="muted">or go to</span> <b>${E(url.replace(/^https?:\/\//,''))}</b></p>
-      <div class="players">${Game.plist().map(p=>`<span style="${p.on?'':'opacity:.4'}">${E(p.name)}</span>`).join('') || '<span class="muted" style="background:none">Waiting for players…</span>'}</div></div></div>`);
+      <div class="players av">${Game.plist().map(p=>`<span style="${p.on?'':'opacity:.4'}"><i class="mini">${Game.avatar(p.pid)}</i>${E(p.name)}</span>`).join('') || '<span class="muted" style="background:none">Waiting for players…</span>'}</div></div></div>`);
   }
   function scores(S,C){
     const ps=Game.plist().slice().sort((a,b)=>b.score-a.score);
-    return frame(S,C,'Leaderboard',`<div class="scores">${ps.map((p,i)=>`<div class="line ${i===0?'first':''}"><span class="rk">${i+1}</span><span class="nm">${E(p.name)}<div class="pz">${p.prizes.map(E).join(' · ')}</div></span><span class="sc">${U.fmt(p.score)}</span></div>`).join('')}</div>`);
+    return frame(S,C,'Leaderboard',`<div class="scores">${ps.map((p,i)=>`<div class="line ${i===0?'first':''}"><span class="rk">${i+1}</span><i class="mini">${Game.avatar(p.pid)}</i><span class="nm">${E(p.name)}<div class="pz">${p.prizes.map(E).join(' · ')}</div></span><span class="sc">${U.fmt(p.score)}</span></div>`).join('')}</div>`);
   }
   function price(S,C,r){
     if(r.stage==='intro'||!r.itemId) return frame(S,C,'Price Guess',intro('price'));
@@ -202,6 +217,21 @@
     }
     return frame(S,C,'Majority Rules',`<div style="width:80vw"><div class="survey"><div class="q">${E(q.q)}</div></div>${opts}${foot}</div>`, reveal?r.winners:[]);
   }
+  function quick(S,C,r){
+    const kind=r.kind, title=ROUND_INFO[kind].name;
+    if(r.stage==='intro'||!r.itemId) return frame(S,C,title,intro(kind));
+    const L='ABCD', reveal=r.stage==='reveal';
+    const opts=r.options.map((o,i)=>`<div class="pollopt ${reveal&&i===r.correct?'top':''}" style="${reveal&&i!==r.correct?'opacity:.35':''}"><div class="in"><span class="lt">${L[i]}</span><span style="flex:1">${E(o)}</span></div></div>`).join('');
+    const res = reveal ? `<div class="waiting">${Object.entries(r.results).sort((a,b)=>b[1]-a[1]).map(([p,v])=>`<span class="${v?'done':''}">${E(Game.nameOf(p))} ${v?'+'+v:'✖'}</span>`).join('')}</div>` : (r.stage==='answer'?waitingChips(S,r.picks):'');
+    let visual;
+    if(kind==='tune'){
+      visual=`<div class="eq ${r.stage==='answer'?'on':''}">${Array.from({length:14},(_,i)=>`<i style="animation-delay:${(i*0.13)%0.9}s"></i>`).join('')}</div><div class="notes">${r.stage==='answer'?'♪ ♫ ♪ ♫':'🎵'}</div>`;
+    } else {
+      const ph=(kind==='pet'?(C.pets||[]):(C.mysteries||[])).find(x=>x.id===r.itemId)||{};
+      visual=`<div class="mystery"><img src="${ph.img||''}" data-stage="${r.stage}" data-start="${r.startAt||0}" data-dur="${r.dur||20000}" data-z="${(r.zoom&&r.zoom.Z)||7}" data-blur="${(r.zoom&&r.zoom.blur)||0}" data-ease="${(r.zoom&&r.zoom.ease)||1}" data-rv="${r.revealAt||0}" data-cap="${r.zoom&&r.zoom.cap!=null?r.zoom.cap:1}" style="transform-origin:${r.zoom?r.zoom.x:50}% ${r.zoom?r.zoom.y:40}%${kind==='pet'&&r.zoom?`;object-position:${r.zoom.x}% ${r.zoom.y}%`:''}"></div>`;
+    }
+    return frame(S,C,title,`<div class="quick"><div>${visual}</div><div><div class="q" style="font-size:2.6vw;margin-bottom:1vh">${kind==='tune'?'Name that carol!':kind==='pet'?'Our pet, or an impostor?':'Who is this?'}</div>${opts}${res}${reveal?`<div class="flash">${E(r.answerText||r.options[r.correct]+'!')}</div>`:''}</div></div>`);
+  }
   function cases(S,C,r){
     if(r.stage==='intro'||!r.cases) return frame(S,C,'Case Finale',intro('cases'));
     const lad=r.ladder||[]; const half=Math.ceil(lad.length/2);
@@ -232,6 +262,7 @@
       case 'wheel': html=wheelScreen(S,C,r); break;
       case 'trivia': html=trivia(S,C,r); break;
       case 'poll': html=poll(S,C,r); break;
+      case 'tune': case 'photo': case 'pet': html=quick(S,C,r); break;
       case 'cases': html=cases(S,C,r); break;
       default: html=lobby(S,C);
     }
@@ -240,16 +271,52 @@
       html+=`<div class="hostsetup"><div><b>HOST ONLY</b></div><img src="${U.qrImg(hurl)}"><div>Scan for host controls</div><div class="muted">press H to hide</div></div>`;
     }
     document.body.className='tv theme-'+S.phase;
+    mood(S);
     if(html===lastKey) return; lastKey=html;
     stage.innerHTML=html;
+    const mi=document.querySelector('.mystery img');
+    if(mi) zoomFrame();
     requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.pollopt .fill').forEach(f=>f.style.width=f.dataset.w+'%')));
     const slot=document.getElementById('wheelSlot'); if(slot) slot.appendChild(wheel);
   }
   Game.on('change', render);
+  // Photo Mystery zoom: driven per frame so harder photos can ease out slowly and un-blur
+  function zoomFrame(){
+    const mi=document.querySelector('.mystery img'); if(!mi) return;
+    const d=mi.dataset, Z=+d.z||7, B=+d.blur||0, ease=+d.ease||1;
+    if(d.stage==='reveal' && d.cap==='0'){ const k=Math.min(1,(Date.now()-(+d.rv||0))/1600), e=1-Math.pow(1-k,3); mi.style.transform=`scale(${Z-(Z-1)*e})`; if(k<1) requestAnimationFrame(zoomFrame); return; }
+    let p = d.stage==='reveal' ? 1 : d.stage==='answer' ? Math.min(1,Math.max(0,(Date.now()-(+d.start))/(+d.dur||20000))) : 0;
+    const cap=d.cap!=null&&d.cap!==''?+d.cap:1; const q=d.stage==='reveal'?1:Math.min(cap,Math.pow(p,ease));
+    mi.style.transform=`scale(${Z-(Z-1)*q})`;
+    mi.style.filter = B ? `blur(${(B*(1-q)).toFixed(1)}px) grayscale(${(1-q).toFixed(2)})` : '';
+    if(d.stage==='answer' && p<1) requestAnimationFrame(zoomFrame);
+  }
+
+  // ---------- music mood ----------
+  function mood(S){
+    const v=S.vol||{music:0.5,sfx:0.8,musicOn:true}; SFX.setVolume(v); SFX.Music.setOn(v.musicOn!==false);
+    const r=S.rounds[S.phase];
+    let m='bed';
+    if(['lobby','scores'].includes(S.phase) || (r && (r.stage==='intro'||r.stage==='pick'))) m='main';
+    if(S.deadline && S.deadlineShow) m='think';
+    if(S.phase==='wheel' && r && r.sub==='spinning') m='bed';
+    if(S.phase==='tune' && r && r.stage==='answer') m='off';
+    SFX.Music.setMode(m);
+  }
+  setInterval(()=>Game.S && mood(Game.S), 500);
+
+  // ---------- countdown badge ----------
+  const cd=document.createElement('div'); cd.id='countdown'; document.body.appendChild(cd);
+  let lastSec=-1;
+  setInterval(()=>{ const S=Game.S; if(!S||!S.deadline||!S.deadlineShow){ cd.style.display='none'; lastSec=-1; return; }
+    const left=Math.max(0,Math.ceil((S.deadline-Date.now())/1000)); cd.style.display='flex'; cd.textContent=left;
+    cd.classList.toggle('hot', left<=5);
+    if(left!==lastSec){ lastSec=left; if(left<=5 && left>0) SFX.tick(); if(left===0) SFX.timeUp(); } }, 200);
 
   // ---------- startup ----------
   addEventListener('keydown', e=>{
     if(e.key==='f'||e.key==='F'){ if(!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
+    if(e.key==='m'||e.key==='M'){ const S=Game.S; Game.hostAct({a:'volume', musicOn: !(S.vol&&S.vol.musicOn===false) ? false : true}); }
     if(e.key==='h'||e.key==='H'){ showHostQR=!showHostQR; lastKey=''; render(); }
   });
   $('#startover').addEventListener('click', ()=>{ SFX.init(); document.documentElement.requestFullscreen?.().catch(()=>{}); $('#startover').classList.add('hidden'); });

@@ -129,6 +129,8 @@ const DEFAULT_CONTENT = {
       {value:1000, clue:'Kids in this country leave shoes out for Sinterklaas', answer:'The Netherlands', lockout:[]},
     ]},
   ]},
+  mysteries: [],      // Photo Mystery: [{id, img (data URL), who, hard?, fx?, fy?}]
+  pets: [],           // Pet or Not?: [{id, img, name, owner, ours (false = impostor), fx, fy (close-up spot, %)}]
   polls: [            // Majority Rules: multiple-choice questions with vote counts
     {id:'m1', q:'Real tree or fake tree?', options:[{text:'Real',count:4},{text:'Fake',count:3},{text:'Who cares, presents',count:2}]},
     {id:'m2', q:'Is a hot dog a sandwich?', options:[{text:'Yes',count:2},{text:'No',count:5},{text:'Absolutely not, how dare you',count:2}]},
@@ -163,7 +165,7 @@ const Content = {
     return c;
   },
   // Content without photos (for sending to the host panel).
-  lite(c){ const x=structuredClone(c); x.prizes.forEach(p=>{ p.hasImg=!!p.img; delete p.img; }); delete x.hostNotes; return x; },
+  lite(c){ const x=structuredClone(c); x.prizes.forEach(p=>{ p.hasImg=!!p.img; delete p.img; }); (x.mysteries||[]).forEach(m=>{ delete m.img; }); (x.pets||[]).forEach(m=>{ delete m.img; }); delete x.hostNotes; return x; },
 
   // ---------- Questionnaire import ----------
   // Parse a paste from Google Sheets (TSV) or CSV text into rows.

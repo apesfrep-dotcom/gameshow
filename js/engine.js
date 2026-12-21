@@ -7,6 +7,9 @@ const ROUND_INFO = {
   survey: {name:'Family Survey', rules:'We surveyed the family! Type the answer you think most people gave. The more people who said it, the more points you score.'},
   wheel:  {name:'Spin & Solve',  rules:'Spin the wheel, call a letter, build your bank. Solve the puzzle to keep it! Toss-ups: buzz in as soon as you know it.'},
   trivia: {name:'Family Trivia', rules:'Pick a category and value. Buzz in on your phone, then answer out loud. Wrong answers cost points! If a clue is about you, you sit that one out.'},
+  tune:   {name:'Name That Carol', rules:'A holiday tune starts playing. Pick the song title on your phone as fast as you can. The faster you answer, the more points. One guess per song!'},
+  photo:  {name:'Photo Mystery', rules:'A family photo slowly zooms out. Who is it? Pick the name on your phone. Faster = more points. If it is YOU, keep quiet and enjoy!'},
+  pet:    {name:'Pet or Not?', rules:'A super close-up of a furry face. Is it one of OUR pets, or an impostor from the internet? Tap your answer fast. The faster, the more points!'},
   poll:   {name:'Majority Rules', rules:'The family answered some quick questions. Predict how everyone voted! Pick the most popular answer, or guess the exact percentage.'},
   cases:  {name:'Case Finale',   rules:'One player. A dozen cases. One big prize. Open cases, field offers from the Banker, and decide: take the deal, or trust your case?'},
 };
@@ -26,8 +29,19 @@ const Game = (() => {
     S=freshState();
   }
   function save(){ try{ localStorage.setItem(SKEY, JSON.stringify(S)); }catch(e){ console.warn(e); } }
+  // selfies live outside S so host state messages stay small
+  const FKEY='fgs-faces-v1'; let FACES={}; try{ FACES=JSON.parse(localStorage.getItem(FKEY)||'{}')||{}; }catch(e){}
+  function saveFaces(){ try{ localStorage.setItem(FKEY, JSON.stringify(FACES)); }catch(e){ console.warn(e); } }
+  function setLook(pid, m){
+    const p=P(pid); if(!p) return;
+    if(typeof m.face==='string' && /^data:image\/(jpeg|png|webp);base64,/.test(m.face) && m.face.length<90000){ FACES[pid]=m.face; saveFaces(); p.emoji=null; }
+    else if(m.emoji){ delete FACES[pid]; saveFaces(); p.emoji=String(m.emoji).slice(0,8); }
+    if(m.costume && Avatar.COSTUMES[m.costume]) p.costume=m.costume;
+  }
+  function avatar(pid){ const p=P(pid)||{}; return Avatar.svg(FACES[pid], p.costume, p.emoji); }
+  function spot(pids, kind, text){ pids=(pids||[]).filter(x=>P(x)); if(pids.length) fx('spot',{pids, kind, text}); }
   function newGame(keepPlayers){
-    const old=S; S=freshState(); S.code=old.code; S.key=old.key;
+    const old=S; S=freshState(); S.code=old.code; S.key=old.key; if(!keepPlayers){ FACES={}; saveFaces(); }
     if(keepPlayers){ S.players=old.players; S.order=old.order; Object.values(S.players).forEach(p=>{ p.score=0; p.prizes=[]; }); }
     changed();
   }
@@ -89,15 +103,17 @@ const Game = (() => {
           if(same.on && !m.force){ conn.send({t:'nametaken', name}); return; }
           pid=same.pid; // takeover (new phone / cleared browser)
         } else {
-          pid=U.uid(); S.players[pid]={pid, name, score:0, prizes:[], on:true}; S.order.push(pid); fx('join', name);
+          pid=U.uid(); S.players[pid]={pid, name, score:0, prizes:[], on:true}; S.order.push(pid); setLook(pid,m); fx('join', name); spot([pid],'join',name+' is here!');
         }
       }
       // one live connection per player: drop older ones
       for(const [id,x] of conns) if(x.pid===pid && id!==conn.id){ x.conn.send({t:'err', msg:'You joined from another device.'}); x.pid=null; x.role=null; }
-      c.role='player'; c.pid=pid; P(pid).on=true;
+      c.role='player'; c.pid=pid; P(pid).on=true; if(m.face||m.emoji) setLook(pid,m);
+      if(!FACES[pid] && !P(pid).emoji) conn.send({t:'needface'});
       conn.send({t:'joined', pid, code:S.code});
       changed(); return;
     }
+    if(c.role==='player' && m.t==='look'){ setLook(c.pid, m); changed(); spot([c.pid],'join','Looking good, '+nameOf(c.pid)+'!'); return; }
     if(c.role==='player' && m.t==='in'){ playerInput(c.pid, m, conn); return; }
     if(c.role==='host' && m.t==='act'){ hostAct(m, conn); return; }
     if(c.role==='host' && m.t==='pushContent'){ setContent(m.C, true); conn.send({t:'toast', msg:'Content loaded on the TV ('+(m.C.prizes||[]).length+' prizes).'}); return; }
@@ -111,7 +127,7 @@ const Game = (() => {
 
   // ---------- host info (derived data the host panel needs) ----------
   function hostInfo(){
-    const r=R(); const info={conns:[...conns.values()].filter(c=>c.role==='player').length};
+    const r=R(); const info={until: S.deadline ? S.deadline-Date.now() : null, plan: PLAN, conns:[...conns.values()].filter(c=>c.role==='player').length};
     if(S.phase==='price' && r && r.itemId){ const it=C.prizes.find(p=>p.id===r.itemId); info.price=it?it.price:null; info.winner=priceWinner(r); }
     if(S.phase==='wheel' && r && r.pzId){ const pz=C.puzzles.find(p=>p.id===r.pzId); info.answer=pz?pz.answer:''; }
     if(S.phase==='cases' && r && r.cases){ info.suggest=caseSuggest(r); }
@@ -121,7 +137,7 @@ const Game = (() => {
   // ---------- views for phones ----------
   function playerView(pid){
     const p=P(pid); const r=R();
-    const v={t:'state', title:C.title, phase:S.phase, me:{name:p.name, score:p.score, prizes:p.prizes}, ui:{k:'wait', msg:'Eyes on the TV!'}};
+    const v={t:'state', title:C.title, phase:S.phase, until: S.deadlineShow&&S.deadline ? S.deadline-Date.now() : null, me:{name:p.name, score:p.score, prizes:p.prizes}, ui:{k:'wait', msg:'Eyes on the TV!'}};
     if(S.phase==='lobby') v.ui={k:'wait', msg:"You're in! Waiting for the host to start the show.", big:'🎄'};
     else if(S.phase==='scores'){ const rank=plist().slice().sort((a,b)=>b.score-a.score).findIndex(x=>x.pid===pid)+1; v.ui={k:'wait', msg:`You're in place #${rank} of ${plist().length}.`, big:'🏆'}; }
     else if(r && r.stage==='intro') v.ui={k:'wait', msg:ROUND_INFO[S.phase].rules, head:ROUND_INFO[S.phase].name};
@@ -131,25 +147,28 @@ const Game = (() => {
     else if(S.phase==='trivia') v.ui=triviaUi(r,pid);
     else if(S.phase==='cases') v.ui=casesUi(r,pid);
     else if(S.phase==='poll') v.ui=pollUi(r,pid);
+    else if(S.phase==='tune'||S.phase==='photo'||S.phase==='pet') v.ui=quickUi(r,pid);
     return v;
   }
 
   // ---------- phase switching ----------
   function goPhase(ph){
-    if(!['lobby','scores','price','survey','poll','wheel','trivia','cases'].includes(ph)) return;
+    if(!['lobby','scores','price','survey','poll','tune','wheel','photo','pet','trivia','cases'].includes(ph)) return;
     S.phase=ph;
     if(ROUND_INFO[ph] && !S.rounds[ph]) S.rounds[ph]=newRound(ph);
     stopToss();
-    if(ph==='scores') fx('fanfare');
+    if(ph==='scores'){ fx('fanfare'); const top=plist().slice().sort((a,b)=>b.score-a.score)[0]; if(top && top.score>0) spot([top.pid],'win','is in the lead!'); }
     changed();
   }
-  function newRound(kind){
+  function newRound(kind){ const r=newRound0(kind); r.count=0; r.usedIds=[]; return r; }
+  function newRound0(kind){
     if(kind==='price') return {kind, stage:'intro', itemId:null, bids:{}, winner:null, note:''};
     if(kind==='survey') return {kind, stage:'intro', sid:null, answers:{}, match:{}, shown:[], done:[], strikes:false};
     if(kind==='wheel') return {kind, stage:'intro', pzId:null, used:[], rev:[], bank:{}, flash:'', solvedBy:null};
     if(kind==='trivia') return {kind, stage:'intro', board:null, cur:null, buzz:null, buzzOpen:false, locked:[], showAnswer:false, chooser:null};
     if(kind==='cases') return {kind, stage:'intro', player:null};
     if(kind==='poll') return {kind, stage:'intro', qid:null, picks:{}, winners:[]};
+    if(kind==='tune'||kind==='photo'||kind==='pet') return {kind, stage:'intro', itemId:null, options:[], correct:-1, picks:{}, results:{}};
   }
 
   // ---------- host actions ----------
@@ -159,12 +178,19 @@ const Game = (() => {
       case 'phase': goPhase(m.phase); return;
       case 'adj': if(P(m.pid)){ addScore(m.pid, +m.n||0); fx(m.n>0?'ding':'buzz'); } break;
       case 'rename': if(P(m.pid) && m.name) P(m.pid).name=String(m.name).slice(0,18); break;
-      case 'kick': if(P(m.pid)){ delete S.players[m.pid]; S.order=S.order.filter(x=>x!==m.pid); for(const [,c] of conns) if(c.pid===m.pid){ c.conn.send({t:'kicked'}); c.pid=null; c.role=null; } } break;
+      case 'kick': if(P(m.pid)){ delete S.players[m.pid]; delete FACES[m.pid]; saveFaces(); S.order=S.order.filter(x=>x!==m.pid); for(const [,c] of conns) if(c.pid===m.pid){ c.conn.send({t:'kicked'}); c.pid=null; c.role=null; } } break;
       case 'givePrize': if(P(m.pid) && m.label) P(m.pid).prizes.push(String(m.label)); break;
       case 'newGame': newGame(!!m.keepPlayers); return;
       case 'resetRound': if(ROUND_INFO[S.phase]){ stopToss(); S.rounds[S.phase]=newRound(S.phase); } break;
       case 'begin': if(r && r.stage==='intro') r.stage='pick'; break;
+      case 'auto.start': S.auto={on:true, paused:false, idx:0}; clearWait(); goPhase(PLAN[0][0]); return;
+      case 'auto.pause': if(S.auto){ S.auto.paused=true; if(S.deadline){ S.auto.left=Math.max(0,S.deadline-Date.now()); S.deadline=null; } } break;
+      case 'auto.resume': if(S.auto){ S.auto.paused=false; S.auto.on=true; if(S.auto.left!=null){ S.deadline=Date.now()+S.auto.left; S.auto.left=null; } } break;
+      case 'auto.off': if(S.auto){ S.auto.on=false; } clearWait(); break;
+      case 'auto.skip': S.deadline=Date.now()-1; S.skip=true; break;
+      case 'auto.nextRound': clearWait(); endRound(); return;
       case 'sound': fx(m.name); return;
+      case 'volume': { const v=Object.assign({music:0.5,sfx:0.8,musicOn:true}, S.vol||{}); if(m.music!=null) v.music=+m.music; if(m.sfx!=null) v.sfx=+m.sfx; if(m.musicOn!=null) v.musicOn=!!m.musicOn; S.vol=v; } break;
       default:
         if(S.phase==='price') priceAct(r,m);
         else if(S.phase==='survey') surveyAct(r,m);
@@ -172,6 +198,7 @@ const Game = (() => {
         else if(S.phase==='trivia') triviaAct(r,m);
         else if(S.phase==='cases') casesAct(r,m);
         else if(S.phase==='poll') pollAct(r,m);
+        else if(S.phase==='tune'||S.phase==='photo'||S.phase==='pet') quickAct(r,m);
     }
     changed();
   }
@@ -183,6 +210,7 @@ const Game = (() => {
     else if(S.phase==='trivia') triviaIn(r,pid,m,conn);
     else if(S.phase==='cases') casesIn(r,pid,m,conn);
     else if(S.phase==='poll') pollIn(r,pid,m,conn);
+    else if(S.phase==='tune'||S.phase==='photo'||S.phase==='pet') quickIn(r,pid,m);
     changed();
   }
 
@@ -202,7 +230,7 @@ const Game = (() => {
       const pid=m.pid||r.winner; const it=C.prizes.find(p=>p.id===r.itemId); if(!pid||!P(pid)||!it) return;
       const exact = r.bids[pid]===it.price;
       addScore(pid, C.pointValues.priceWin + (exact?C.pointValues.priceExact:0));
-      P(pid).prizes.push(it.name); S.won[it.id]=pid; r.winner=pid; r.stage='awarded'; r.exact=exact; fx('fanfare');
+      P(pid).prizes.push(it.name); S.won[it.id]=pid; r.winner=pid; r.stage='awarded'; r.exact=exact; fx('fanfare'); spot([pid],'win','wins '+it.name+'!');
     }
   }
   function priceIn(r,pid,m,conn){
@@ -235,7 +263,7 @@ const Game = (() => {
       if(i<0 || i>=s.answers.length || r.shown[i]) return;
       r.shown[i]=true; r.stage='judge';
       if(!r.done[i]){ r.done[i]=true; const pts=s.answers[i].count*C.pointValues.surveyPerVote; for(const [pid,idx] of Object.entries(r.match)) if(idx===i) addScore(pid,pts); }
-      fx('ding');
+      fx('ding'); spot(Object.keys(r.match).filter(p=>r.match[p]===i).slice(0,4),'win','“'+s.answers[i].text+'”');
     }
     if(m.a==='survey.strikes'){ r.strikes=true; r.stage='done'; fx('buzz'); }
   }
@@ -260,7 +288,7 @@ const Game = (() => {
   function solved(r, pid, pts){
     const pz=curPz(r); r.rev=pzLetters(pz); r.stage='solved'; r.solvedBy=pid; r.sub=null; stopToss();
     if(pid){ addScore(pid, pts); r.flash=`${nameOf(pid)} solved it! +${U.fmt(pts)}`; } else r.flash='The answer was…';
-    fx('fanfare');
+    fx('fanfare'); if(pid) spot([pid],'win','solved it!');
   }
   function wheelAct(r,m){
     if(m.a==='wheel.pick'){
@@ -285,7 +313,7 @@ const Game = (() => {
       if(m.a==='wheel.judge' && r.buzz){ if(m.ok) solved(r, r.buzz, C.pointValues.tossup); else tossWrong(r); }
     }
   }
-  function tossWrong(r){ r.locked.push(r.buzz); r.flash=`Not quite, ${nameOf(r.buzz)}!`; r.buzz=null; r.guess=''; fx('buzz'); startToss(); }
+  function tossWrong(r){ spot([r.buzz],'lose','Not quite!'); r.locked.push(r.buzz); r.flash=`Not quite, ${nameOf(r.buzz)}!`; r.buzz=null; r.guess=''; fx('buzz'); startToss(); }
   function startToss(){
     const r=S.rounds.wheel; stopToss(); if(!r||r.mode!=='tossup'||r.stage!=='play') return; r.running=true;
     tossT=setInterval(()=>{
@@ -299,7 +327,7 @@ const Game = (() => {
   function landSpin(){
     const r=S.rounds.wheel; if(!r || r.sub!=='spinning') return; clearTimeout(spinT);
     const w=WEDGES[r.spin.idx]; const pid=r.turn;
-    if(w==='BANKRUPT'){ r.bank[pid]=0; r.flash=`BANKRUPT! Sorry ${nameOf(pid)}.`; fx('bankrupt'); nextTurn(r); }
+    if(w==='BANKRUPT'){ r.bank[pid]=0; r.flash=`BANKRUPT! Sorry ${nameOf(pid)}.`; fx('bankrupt'); spot([pid],'lose','BANKRUPT!'); nextTurn(r); }
     else if(w==='LOSE A TURN'){ r.flash=`${nameOf(pid)} loses a turn.`; fx('buzz'); nextTurn(r); }
     else { r.sub='consonant'; r.flash=`$${w}! Pick a consonant.`; }
     changed();
@@ -369,16 +397,20 @@ const Game = (() => {
       Object.assign(r,{stage:'clue', cur:{c:m.c,i:m.i}, buzz:null, buzzOpen:false, locked:lockedPids(q.lockout), showAnswer:false, lastWrong:null}); fx('whoosh'); }
     const q=r.cur && r.board.cats[r.cur.c].clues[r.cur.i];
     if(m.a==='trivia.open' && q && r.stage==='clue' && !r.showAnswer){ r.buzzOpen=true; r.buzz=null; }
-    if(m.a==='trivia.right' && q && r.buzz){ addScore(r.buzz,q.value); r.chooser=r.buzz; r.showAnswer=true; r.buzzOpen=false; q.used=true; fx('ding'); }
-    if(m.a==='trivia.wrong' && q && r.buzz){ addScore(r.buzz,-q.value); r.locked.push(r.buzz); r.lastWrong=r.buzz; r.buzz=null; r.buzzOpen=true; fx('buzz'); }
+    if(m.a==='trivia.right' && q && r.buzz){ spot([r.buzz],'win','+'+q.value); addScore(r.buzz,q.value); r.chooser=r.buzz; r.showAnswer=true; r.buzzOpen=false; q.used=true; fx('ding'); }
+    if(m.a==='trivia.wrong' && q && r.buzz){ spot([r.buzz],'lose','−'+q.value); addScore(r.buzz,-q.value); r.locked.push(r.buzz); r.lastWrong=r.buzz; r.buzz=null; r.buzzOpen=true; fx('buzz'); }
     if(m.a==='trivia.reveal' && q){ r.showAnswer=true; r.buzzOpen=false; q.used=true; fx('reveal'); }
     if(m.a==='trivia.board'){ if(q) q.used=true; r.stage='board'; r.cur=null; r.buzz=null; r.buzzOpen=false; }
   }
   function triviaIn(r,pid,m){
+    if(m.k==='pickclue' && r.stage==='board' && r.chooser===pid){ const q=r.board.cats[m.c]?.clues[m.i]; if(q && !q.used) triviaAct(r,{a:'trivia.clue',c:+m.c,i:+m.i}); return; }
     if(m.k==='buzz' && r.stage==='clue' && r.buzzOpen && !r.buzz && !r.locked.includes(pid)){ r.buzz=pid; r.buzzOpen=false; fx('buzzIn'); }
   }
   function triviaUi(r,pid){
-    if(r.stage==='board'||!r.cur) return {k:'wait', big:'🧠', msg: r.chooser===pid?'You have control! Tell the host which category and value.':(r.chooser?`${nameOf(r.chooser)} is picking the next clue.`:'Host is picking a clue.')};
+    if(r.stage==='board'||!r.cur){
+      if(r.chooser===pid && r.board) return {k:'board', head:'You have control! Pick the next clue:', cats:r.board.cats.map(c=>({name:c.name, clues:c.clues.map(q=>q.used?0:q.value)}))};
+      return {k:'wait', big:'🧠', msg: r.chooser?`${nameOf(r.chooser)} is picking the next clue.`:'Picking a clue…'};
+    }
     const q=r.board.cats[r.cur.c].clues[r.cur.i];
     if(r.showAnswer) return {k:'wait', big:'💡', msg:'Answer is on the TV.'};
     if(lockedPids(q.lockout).includes(pid)) return {k:'wait', big:'🙊', msg:"This one's about you. Sit tight and enjoy the show!"};
@@ -411,7 +443,7 @@ const Game = (() => {
     if(!r.cases) return;
     if(m.a==='cases.offer' && r.stage==='offer' && m.text){ r.offer={text:String(m.text).slice(0,60)}; r.offers.push(r.offer.text); fx('phone'); }
     if(m.a==='cases.skipOffer' && r.stage==='offer'){ nextCaseRound(r); }
-    if(m.a==='cases.award' && r.result){ const p=P(r.player); if(p && !r.awarded){ p.prizes.push(r.result.text); r.awarded=true; fx('fanfare'); } }
+    if(m.a==='cases.award' && r.result){ const p=P(r.player); if(p && !r.awarded){ p.prizes.push(r.result.text); r.awarded=true; fx('fanfare'); spot([r.player],'win','wins '+r.result.text+'!'); } }
   }
   function nextCaseRound(r){ r.roundIdx++; r.offer=null; r.toOpen=r.sched[r.roundIdx]||1; r.stage='open'; r.flash=''; }
   function casesIn(r,pid,m){
@@ -449,6 +481,63 @@ const Game = (() => {
     return {k:'wait', msg:''};
   }
 
+  // ================= NAME THAT CAROL + PHOTO MYSTERY (speed multiple choice) =================
+  const QUICK_MS=20000;
+  function quickPick(r, id){
+    if(r.kind==='tune'){
+      const t=CAROLS.find(x=>x.id===id); if(!t) return false;
+      const others=U.shuffle(CAROLS.filter(x=>x.id!==id)).slice(0,3).map(x=>x.title);
+      const opts=U.shuffle([t.title,...others]); Object.assign(r,{itemId:id, options:opts, correct:opts.indexOf(t.title), lock:[]});
+    } else if(r.kind==='pet'){
+      const pt=(C.pets||[]).find(x=>x.id===id); if(!pt) return false;
+      const opts=['🐾 One of OUR pets','🚫 Impostor!'];
+      Object.assign(r,{itemId:id, options:opts, correct:pt.ours===false?1:0, lock:[], answerText: pt.ours===false ? 'IMPOSTOR!' : `That's ${pt.name||'our pet'}!${pt.owner?' ('+pt.owner+"'s)":''}`,
+        zoom:{x:pt.fx!=null?pt.fx:30+Math.random()*40, y:pt.fy!=null?pt.fy:25+Math.random()*40, Z:pt.z||6, blur:0, ease:1, cap:0}});
+    } else {
+      const ph=(C.mysteries||[]).find(x=>x.id===id); if(!ph) return false;
+      const pool=[...new Set([...(C.roster||[]), ...plist().map(p=>p.name), ...(C.mysteries||[]).map(x=>x.who)].map(n=>String(n||'').trim()).filter(Boolean))]
+        .filter(n=>!U.sameName(n,ph.who));
+      const opts=U.shuffle([ph.who,...U.shuffle(pool).slice(0,3)]);
+      Object.assign(r,{itemId:id, options:opts, correct:opts.indexOf(ph.who), lock:lockedPids([ph.who]), zoom: ph.hard ? {x:ph.fx!=null?ph.fx:20+Math.random()*60, y:ph.fy!=null?ph.fy:15+Math.random()*50, Z:14, blur:14, ease:2.2} : {x:20+Math.random()*60, y:15+Math.random()*50, Z:7, blur:0, ease:1}});
+    }
+    Object.assign(r,{stage:'show', picks:{}, results:{}, startAt:null}); return true;
+  }
+  function quickAct(r,m){
+    if(m.a==='quick.pick'){ if(quickPick(r,m.id)) fx('whoosh'); return; }
+    if(!r.itemId) return;
+    if(m.a==='quick.open' && r.stage==='show'){ r.stage='answer'; r.startAt=Date.now(); r.dur=QUICK_MS; fx(r.kind==='tune'?'tune':'zoom', {id:r.itemId, dur:QUICK_MS}); }
+    if(m.a==='quick.reveal' && r.stage==='answer'){ r.stage='reveal'; r.revealAt=Date.now();
+      const win=Object.entries(r.results).filter(([,x])=>x>0).map(([p])=>p);
+      fx(win.length?'fanfare':'buzz'); if(win.length) spot(win.sort((a,b)=>r.results[b]-r.results[a]).slice(0,3),'win','Got it!'); }
+  }
+  function quickIn(r,pid,m){
+    if(m.k!=='choose' || r.stage!=='answer' || r.picks[pid]!==undefined || (r.lock||[]).includes(pid)) return;
+    const i=+m.v; if(!(i>=0 && i<r.options.length)) return;
+    const el=Date.now()-r.startAt; r.picks[pid]=i;
+    const pts = i===r.correct ? Math.max(200, Math.round((1000 - 800*el/r.dur)/10)*10) : 0;
+    r.results[pid]=pts; if(pts) addScore(pid,pts);
+  }
+  function quickUi(r,pid){
+    if(r.stage==='answer'){
+      if((r.lock||[]).includes(pid)) return {k:'wait', big:'🤫', msg:"This one is YOU! Keep quiet and enjoy."};
+      if(r.picks[pid]!==undefined) return {k:'wait', big:'🔒', msg:`Locked in: ${r.options[r.picks[pid]]}`};
+      return {k:'choose', head: r.kind==='tune'?'Name that carol!':r.kind==='pet'?'Our pet, or an impostor?':'Who is this?', prompt:'', options:r.options, mine:null};
+    }
+    if(r.stage==='reveal'){ const p=r.results[pid]; return {k:'wait', big: p?'🎉':(r.picks[pid]!==undefined?'❌':'⏳'), msg: r.answerText||`It was: ${r.options[r.correct]}`, sub: p?`+${p} points`:''}; }
+    return {k:'wait', big: r.kind==='tune'?'🎵':r.kind==='pet'?'🐾':'🖼️', msg: r.kind==='tune'?'Listen closely…':'Watch the TV…'};
+  }
+  function autoQuick(r, due, waiting){
+    if(r.stage==='pick'){
+      const list = r.kind==='tune' ? U.shuffle(CAROLS.map(x=>x.id)) : r.kind==='pet' ? (r.petOrder=r.petOrder||U.shuffle((C.pets||[]).map(x=>x.id))) : (C.mysteries||[]).map(x=>x.id);
+      const id=list.find(x=>!r.usedIds.includes(x)); if(!id){ endRound(); return; }
+      r.usedIds.push(id); step(r,'quick.pick',{id}); wait(3500); return;
+    }
+    if(r.stage==='show'){ if(due){ step(r,'quick.open'); wait(QUICK_MS,true); } else if(!waiting) wait(3500); return; }
+    if(r.stage==='answer'){ const elig=onPlayers().filter(p=>!(r.lock||[]).includes(p)); const all=elig.length>0 && elig.every(p=>r.picks[p]!==undefined);
+      if(due || all){ step(r,'quick.reveal'); wait(6500); } else if(!waiting) wait(QUICK_MS,true); return; }
+    if(r.stage==='reveal'){ if(!due){ if(!waiting) wait(6500); return; } clearWait(); if(doneItem(r)) endRound(); else { r.stage='pick'; changed(); } }
+  }
+
   // ================= MAJORITY RULES =================
   function curPoll(r){ return C.polls.find(p=>p.id===r.qid); }
   function pollPct(q){ const tot=q.options.reduce((s,o)=>s+(+o.count||0),0)||1; return q.options.map(o=>Math.round(100*(+o.count||0)/tot)); }
@@ -464,7 +553,7 @@ const Game = (() => {
       else { const real=pct[r.target]; let best=Infinity; for(const v of Object.values(r.picks)) best=Math.min(best,Math.abs(v-real));
         r.winners=Object.entries(r.picks).filter(([,v])=>Math.abs(v-real)===best).map(([p])=>p); r.real=real; }
       r.winners.forEach(p=>addScore(p, (r.mode==='pct' && r.real===r.picks[p]) ? pts*2 : pts));
-      fx(r.winners.length?'fanfare':'buzz');
+      fx(r.winners.length?'fanfare':'buzz'); spot(r.winners.slice(0,4),'win','Nailed it!');
     }
   }
   function pollIn(r,pid,m,conn){
@@ -482,11 +571,144 @@ const Game = (() => {
     return {k:'wait', big:'📊', msg:'Next question coming up…'};
   }
 
+  // ================= AUTO-PILOT =================
+  // The show runs itself: timers close inputs (or close early once everyone answered), reveals happen
+  // automatically, and the game moves to the next item/round. The host only judges spoken trivia answers.
+  const PLAN=[['price',5],['survey',3],['poll',4],['tune',5],['wheel',3],['photo',9],['pet',8],['trivia',12],['cases',1]];
+  const FAST=+(new URLSearchParams(location.search).get('fast')||1);
+  function wait(ms, show){ S.deadline=Date.now()+ms/FAST; S.deadlineShow=!!show; S.skip=false; changed(); }
+  function clearWait(){ S.deadline=null; S.deadlineShow=false; }
+  const onPlayers=()=>connected().map(p=>p.pid);
+  const allIn=obj=>{ const on=onPlayers(); return on.length>0 && on.every(pid=>obj[pid]!==undefined); };
+  function endRound(){
+    const i=PLAN.findIndex(x=>x[0]===S.phase);
+    S.auto && (S.auto.idx=i+1);
+    if(S.phase==='cases' || i<0 || i>=PLAN.length-1){ goPhase('scores'); S.auto && (S.auto.done=true); clearWait(); return; }
+    goPhase('scores'); wait(9000);
+  }
+  function nextFromScores(){ const i=S.auto.idx||0; if(i<PLAN.length){ goPhase(PLAN[i][0]); } }
+  function quota(kind){ return (PLAN.find(x=>x[0]===kind)||[0,1])[1]; }
+  function director(){
+    if(!S || !S.auto || !S.auto.on || S.auto.paused) return;
+    const now=Date.now(), r=R();
+    const due = S.deadline!=null && now>=S.deadline;
+    const waiting = S.deadline!=null && !due;
+    if(S.phase==='lobby') return;
+    if(S.phase==='scores'){ if(S.auto.done) return; if(due){ clearWait(); nextFromScores(); } else if(!waiting) wait(9000); return; }
+    if(!r) return;
+    if(r.stage==='intro'){ if(due){ clearWait(); hostAct({a:'begin'}); } else if(!waiting) wait(7000); return; }
+    if(S.phase==='photo' && !(C.mysteries||[]).length){ endRound(); return; }
+    if(S.phase==='pet' && !(C.pets||[]).length){ endRound(); return; }
+    const fn={tune:autoQuick, photo:autoQuick, pet:autoQuick, price:autoPrice, survey:autoSurvey, poll:autoPoll, wheel:autoWheel, trivia:autoTrivia, cases:autoCases}[S.phase];
+    if(fn) fn(r, due, waiting, now);
+  }
+  function step(r, a, extra){ clearWait(); hostAct(Object.assign({a}, extra||{})); }
+  function doneItem(r){ r.count=(r.count||0)+1; return r.count>=quota(S.phase); }
+
+  function autoPrice(r, due, waiting){
+    if(r.stage==='pick'){
+      const it=C.prizes.find(p=>p.use!=='case' && !S.won[p.id] && !r.usedIds.includes(p.id));
+      if(!it){ endRound(); return; }
+      r.usedIds.push(it.id); r.rebid=false; step(r,'price.item',{id:it.id}); wait(4000); return;
+    }
+    if(r.stage==='show'){ if(due){ step(r,'price.open'); wait(30000,true); } else if(!waiting) wait(4000); return; }
+    if(r.stage==='bid'){ if(due || (allIn(r.bids) && !S.skipEarly)){ if(!Object.keys(r.bids).length && !due) return; step(r,'price.close'); wait(4000); } else if(!waiting) wait(30000,true); return; }
+    if(r.stage==='reveal'){ if(!due){ if(!waiting) wait(4000); return; }
+      if(r.winner){ step(r,'price.award'); wait(7000); }
+      else if(!r.rebid && Object.keys(r.bids).length){ r.rebid=true; step(r,'price.rebid'); wait(25000,true); }
+      else { r.stage='awarded'; r.note='No winner this time!'; r.winner=null; clearWait(); wait(5000); }
+      return; }
+    if(r.stage==='awarded'){ if(!due){ if(!waiting) wait(6000); return; } clearWait(); if(doneItem(r)) endRound(); else { r.stage='pick'; changed(); } }
+  }
+  function autoSurvey(r, due, waiting){
+    if(r.stage==='pick'){
+      const sv=C.surveys.find(x=>!r.usedIds.includes(x.id) && !(S.usedSurveys||[]).includes(x.id));
+      if(!sv){ endRound(); return; }
+      r.usedIds.push(sv.id); (S.usedSurveys=S.usedSurveys||[]).push(sv.id); step(r,'survey.pick',{id:sv.id}); wait(4000); return;
+    }
+    if(r.stage==='show'){ if(due){ step(r,'survey.open'); wait(35000,true); } else if(!waiting) wait(4000); return; }
+    if(r.stage==='answer'){ if(due || allIn(r.answers)){ step(r,'survey.close'); wait(1500); } else if(!waiting) wait(35000,true); return; }
+    if(r.stage==='judge'){ if(!due){ if(!waiting) wait(2200); return; }
+      if(r.shown.some(x=>!x)){ step(r,'survey.revealNext'); wait(2200); }
+      else { step(r,'survey.strikes'); wait(6000); }
+      return; }
+    if(r.stage==='done'){ if(!due){ if(!waiting) wait(6000); return; } clearWait(); if(doneItem(r)) endRound(); else { r.stage='pick'; changed(); } }
+  }
+  function autoPoll(r, due, waiting){
+    if(r.stage==='pick'){
+      const q=C.polls.find(x=>!r.usedIds.includes(x.id));
+      if(!q){ endRound(); return; }
+      r.usedIds.push(q.id); const pct=(r.count%2)===1;
+      step(r,'poll.pick',{id:q.id, mode:pct?'pct':'top', target:Math.floor(Math.random()*q.options.length)}); wait(4000); return;
+    }
+    if(r.stage==='show'){ if(due){ step(r,'poll.open'); wait(25000,true); } else if(!waiting) wait(4000); return; }
+    if(r.stage==='answer'){ if(due || allIn(r.picks)){ step(r,'poll.reveal'); wait(8000); } else if(!waiting) wait(25000,true); return; }
+    if(r.stage==='reveal'){ if(!due){ if(!waiting) wait(8000); return; } clearWait(); if(doneItem(r)) endRound(); else { r.stage='pick'; changed(); } }
+  }
+  function autoWheel(r, due, waiting, now){
+    if(r.stage==='pick'){
+      const pz=C.puzzles.find(p=>!r.usedIds.includes(p.id) && !(S.usedPuzzles||[]).includes(p.id) && p.answer.length<=48);
+      if(!pz){ endRound(); return; }
+      r.startAt=0; r.usedIds.push(pz.id); (S.usedPuzzles=S.usedPuzzles||[]).push(pz.id);
+      step(r,'wheel.pick',{id:pz.id, mode: r.count<2?'tossup':'turns'}); wait(3000); return;
+    }
+    if(r.stage==='play'){
+      if(r.mode==='tossup'){
+        if(r.buzz){ if(!r.buzzAt) r.buzzAt=now; if(now-r.buzzAt>25000/FAST){ r.buzzAt=0; tossWrong(r); changed(); } return; }
+        r.buzzAt=0;
+        if(!r.running){
+          const pz=curPz(r); const left=remaining(r,pz);
+          if(left.length<=1){ if(!r.lcAt) r.lcAt=now; if(now-r.lcAt>10000/FAST){ r.lcAt=0; step(r,'wheel.revealAll'); wait(7000); } return; }
+          if(due || !waiting){ if(!waiting && !due){ wait(2500); return; } clearWait(); startToss(); changed(); }
+        }
+        return;
+      }
+      // turns: cap a puzzle at 3 minutes, and skip a player who does nothing for 30s (never mid-spin)
+      if(!r.startAt) r.startAt=now;
+      if(now-r.startAt>180000/FAST && r.sub!=='spinning'){ r.startAt=0; r.flash="Time's up!"; step(r,'wheel.revealAll'); r.flash="Time's up! The answer was…"; wait(7000); return; }
+      const sig=r.turn+'|'+r.sub+'|'+r.used.length;
+      if(sig!==r.sig){ r.sig=sig; r.sigAt=now; }
+      if(r.sub!=='spinning' && now-r.sigAt>30000/FAST){ r.flash=`Time's up, ${nameOf(r.turn)}!`; fx('buzz'); nextTurn(r); r.sigAt=now; changed(); }
+      return;
+    }
+    if(r.stage==='solved'){ if(!due){ if(!waiting) wait(7000); return; } clearWait(); if(doneItem(r)) endRound(); else { r.stage='pick'; changed(); } }
+  }
+  function autoTrivia(r, due, waiting, now){
+    if(r.stage==='pick'){ step(r,'trivia.setup',{cats:[]}); const ps=connected(); r.chooser=ps.length?ps[Math.floor(Math.random()*ps.length)].pid:null; changed(); return; }
+    if(!r.board) return;
+    const left=[]; r.board.cats.forEach((c,ci)=>c.clues.forEach((q,i)=>{ if(!q.used) left.push({c:ci,i,v:q.value}); }));
+    if(r.stage==='board'){
+      if(!left.length || (r.count||0)>=quota('trivia')){ if(!waiting) wait(3000); else if(due) endRound(); return; }
+      if(r.chooser && !(P(r.chooser)&&P(r.chooser).on)) r.chooser=null;
+      if(due || (!r.chooser && !waiting)){
+        if(!due && !r.chooser){ wait(2000); return; }
+        left.sort((a,b)=>a.v-b.v); const lowest=left.filter(x=>x.v===left[0].v); const pick=lowest[Math.floor(Math.random()*lowest.length)];
+        step(r,'trivia.clue',{c:pick.c,i:pick.i}); return;
+      }
+      if(!waiting) wait(20000,true);
+      return;
+    }
+    if(r.stage==='clue'){
+      const q=r.board.cats[r.cur.c].clues[r.cur.i];
+      if(r.showAnswer){ if(!r.ansAt){ r.ansAt=now; clearWait(); wait(5000); return; } if(due){ r.ansAt=0; r.count=(r.count||0)+1; step(r,'trivia.board'); } return; }
+      r.ansAt=0;
+      if(r.buzz){ clearWait(); return; }                       // host judges Right / Wrong
+      if(!r.buzzOpen){ if(due){ step(r,'trivia.open'); wait(12000,true); } else if(!waiting) wait(2500+q.clue.length*55); return; }
+      if(due){ step(r,'trivia.reveal'); } else if(!waiting) wait(12000,true);
+    }
+  }
+  function autoCases(r, due, waiting){
+    if(r.stage==='pick' && !r.cases){ step(r,'cases.start',{}); return; }
+    if(r.stage==='offer' && !r.offer){ if(due){ const sg=caseSuggest(r); step(r,'cases.offer',{text:sg.closest||'Mystery envelope'}); } else if(!waiting) wait(4000); return; }
+    if(r.stage==='done'){ if(!r.awarded){ if(due){ step(r,'cases.award'); wait(8000); } else if(!waiting) wait(4000); return; } if(due) endRound(); else if(!waiting) wait(8000); }
+  }
+  setInterval(()=>{ try{ director(); }catch(e){ console.error('director', e); } }, 400);
+
   function resumeTimers(){
     const w=S.rounds.wheel; if(!w) return;
     if(w.sub==='spinning') landSpin();
     if(w.running) startToss();
   }
 
-  return { pollPct, start, on, get S(){ return S; }, get C(){ return C; }, setContent, changed, nameOf, plist, WEDGES, curPz:()=>S.rounds.wheel&&curPz(S.rounds.wheel), priceWinner, newGame, goPhase, hostAct, caseSuggest };
+  return { PLAN, avatar, hasFace:pid=>!!FACES[pid], pollPct, start, on, get S(){ return S; }, get C(){ return C; }, setContent, changed, nameOf, plist, WEDGES, curPz:()=>S.rounds.wheel&&curPz(S.rounds.wheel), priceWinner, newGame, goPhase, hostAct, caseSuggest };
 })();

@@ -2,7 +2,7 @@
 (() => {
   const $=s=>document.querySelector(s), E=U.esc;
   let C=Content.load(); let tab=location.hash.slice(1)||'import'; let saveT=null; let imp=null;
-  const TABS=[['import','1. Import questionnaire'],['prizes','Prizes (Price Guess)'],['cases','Case Finale'],['surveys','Family Survey'],['polls','Majority Rules'],['puzzles','Spin & Solve'],['trivia','Trivia'],['show','Show settings'],['backup','Backup']];
+  const TABS=[['import','1. Import questionnaire'],['prizes','Prizes (Price Guess)'],['cases','Case Finale'],['surveys','Family Survey'],['polls','Majority Rules'],['mysteries','Photo Mystery'],['pets','Pet or Not?'],['puzzles','Spin & Solve'],['trivia','Trivia'],['show','Show settings'],['backup','Backup']];
 
   function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ Content.save(C); usage(); }, 250); }
   function usage(){ const n=(localStorage.getItem(CONTENT_KEY)||'').length; $('#usage').textContent=`Stored content: ${(n/1024/1024).toFixed(2)} MB of about 5 MB. ${C.prizes.filter(p=>p.img).length} photos.`; }
@@ -63,6 +63,14 @@
     <table>${q.options.map((o,j)=>`<tr><td>${'ABCDEFGHIJKL'[j]}</td><td>${inp(`polls.${i}.options.${j}.text`)}</td><td>${num(`polls.${i}.options.${j}.count`)} votes</td><td>${del(`polls.${i}.options`,j)}</td></tr>`).join('')}</table>
     <button data-addopt="${i}">+ Option</button></div>`).join('')+`<button class="gold" id="addPoll">+ Add question</button>`;
 
+  T.mysteries=()=>`<div class="card muted">Old or baby photos of family members. The TV starts zoomed way in and slowly zooms out; players pick who it is. The person in the photo sits that one out. Use 5 to 8 photos. Cover up any name tags first.</div>
+    <table><tr><th>Photo</th><th>Who is it?</th><th>Recent photo?</th><th></th></tr>${(C.mysteries||[]).map((m,i)=>`<tr><td>${m.img?`<img class="thumb" src="${m.img}">`:''}<label><input type="file" accept="image/*" data-mphoto="${i}" style="display:none"><span class="pill" style="cursor:pointer">${m.img?'Replace':'Add photo'}</span></label></td><td>${inp(`mysteries.${i}.who`,'placeholder="Name (as they will join)"')}</td><td><label class="pill" title="Recent photo? Start zoomed in tighter, blurry and black-and-white, and reveal slower."><input type="checkbox" data-mhard="${i}" ${m.hard?'checked':''}> Make it harder</label></td><td>${del('mysteries',i)}</td></tr>`).join('')}</table>
+    <button class="gold" id="addMystery">+ Add photo</button>`;
+
+  T.pets=()=>`<div class="card muted">Family pets plus a few look-alike “impostor” animals from the internet. The TV shows a super close-up and players guess: our pet, or impostor? Tap a photo to choose the close-up spot (the gold dot). Aim for about 2 of ours for every impostor, 6 to 10 total.</div>
+    <table><tr><th>Photo (tap to set close-up)</th><th>Pet's name</th><th>Whose?</th><th>Ours?</th><th></th></tr>${(C.pets||[]).map((m,i)=>`<tr><td>${m.img?`<div class="petpick" data-pspot="${i}"><img src="${m.img}"><i style="left:${m.fx??50}%;top:${m.fy??45}%"></i></div>`:''}<label><input type="file" accept="image/*" data-pphoto="${i}" style="display:none"><span class="pill" style="cursor:pointer">${m.img?'Replace':'Add photo'}</span></label></td><td>${inp(`pets.${i}.name`,'placeholder="e.g. Biscuit"')}</td><td>${inp(`pets.${i}.owner`,'placeholder="e.g. Krystal"')}</td><td><label class="pill"><input type="checkbox" data-pours="${i}" ${m.ours!==false?'checked':''}> Our pet</label></td><td>${del('pets',i)}</td></tr>`).join('')}</table>
+    <button class="gold" id="addPet">+ Add our pet</button> <button id="addImpostor">+ Add impostor</button>`;
+
   T.puzzles=()=>`<div class="card muted">Keep puzzles under ~45 characters, words under 14 letters. “Sits out” = names who wrote it or it's about (skipped for turns, locked out of toss-ups).</div>
     <table><tr><th>Category</th><th>Answer</th><th>Sits out</th><th></th></tr>${C.puzzles.map((p,i)=>{ const bad=p.answer.length>48||p.answer.split(' ').some(w=>w.length>14);
       return `<tr><td>${inp(`puzzles.${i}.category`)}</td><td><input data-p="puzzles.${i}.answer" data-upper="1" value="${E(p.answer)}" style="text-transform:uppercase">${bad?'<div class="warn mini">Too long for the board</div>':''}</td><td>${list(`puzzles.${i}.lockout`)}</td><td>${del('puzzles',i)}</td></tr>`; }).join('')}</table>
@@ -103,6 +111,14 @@
     on('fromPrizes',()=>{ const add=C.prizes.filter(p=>p.use!=='price' && !C.cases.some(c=>c.label===p.name)); add.forEach(p=>C.cases.push({label:p.name, value:p.price})); save(); render(); U.toast(`Added ${add.length}`); });
     on('addSurvey',()=>{ C.surveys.push({id:U.uid(), q:'', answers:[{text:'',count:1,alts:[]}]}); save(); render(); });
     on('addPoll',()=>{ C.polls.push({id:U.uid(), q:'', options:[{text:'',count:0},{text:'',count:0}]}); save(); render(); });
+    document.querySelectorAll('[data-mhard]').forEach(c=>c.onchange=()=>{ C.mysteries[+c.dataset.mhard].hard=c.checked; save(); });
+    on('addPet',()=>{ (C.pets=C.pets||[]).push({id:U.uid(), img:'', name:'', owner:'', ours:true}); save(); render(); });
+    on('addImpostor',()=>{ (C.pets=C.pets||[]).push({id:U.uid(), img:'', name:'Impostor', owner:'', ours:false}); save(); render(); });
+    document.querySelectorAll('[data-pours]').forEach(c=>c.onchange=()=>{ C.pets[+c.dataset.pours].ours=c.checked; save(); });
+    document.querySelectorAll('[data-pphoto]').forEach(f=>f.onchange=async()=>{ const file=f.files[0]; if(!file) return; try{ C.pets[+f.dataset.pphoto].img=await resize(file,1200,0.8); Content.save(C); render(); }catch(e){ alert('Could not read that photo.'); } });
+    document.querySelectorAll('[data-pspot]').forEach(d=>d.onclick=e=>{ const b=d.getBoundingClientRect(); const m=C.pets[+d.dataset.pspot]; m.fx=Math.round((e.clientX-b.left)/b.width*100); m.fy=Math.round((e.clientY-b.top)/b.height*100); save(); render(); });
+    on('addMystery',()=>{ (C.mysteries=C.mysteries||[]).push({id:U.uid(), img:'', who:''}); save(); render(); });
+    document.querySelectorAll('[data-mphoto]').forEach(f=>f.onchange=async()=>{ const file=f.files[0]; if(!file) return; try{ C.mysteries[+f.dataset.mphoto].img=await resize(file,900,0.75); Content.save(C); render(); }catch(e){ alert('Could not read that photo.'); } });
     on('addPuzzle',()=>{ C.puzzles.push({id:U.uid(), category:'Phrase', answer:'', lockout:[]}); save(); render(); });
     on('addCat',()=>{ C.trivia.categories.push({name:'New category', clues:[]}); save(); render(); });
     document.querySelectorAll('[data-addans]').forEach(b=>b.onclick=()=>{ C.surveys[+b.dataset.addans].answers.push({text:'',count:1,alts:[]}); save(); render(); });

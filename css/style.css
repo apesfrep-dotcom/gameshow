@@ -187,3 +187,13 @@ body.edit .wrap{max-width:1000px;margin:0 auto;padding:14px}
 .edit td input,.edit td textarea{padding:.35em .5em}
 .edit .thumb{width:90px;height:68px;object-fit:cover;border-radius:8px;background:#000;display:block}
 .edit .warn{color:#ffb4b4}
+/* selfie / costume */
+.btnlike{display:block;text-align:center;border-radius:12px;padding:.8em 1em;cursor:pointer}
+label.gold{background:linear-gradient(var(--gold),var(--gold2));color:#2b1a00;font-weight:700}
+.avprev{width:62vw;max-width:280px;aspect-ratio:200/240;margin:.4em auto;touch-action:none;cursor:grab}
+.emgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.emgrid button{font-size:2em;padding:.3em}
+.cosgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cosgrid button{padding:.6em .2em;font-size:.95em}
+.hidden{display:none!important}
+.petpick{position:relative;width:120px;overflow:hidden;border-radius:8px;cursor:crosshair;display:inline-block;vertical-align:middle}
+.petpick img{width:100%;height:auto;display:block}
+.petpick i{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#ffcf40;border:2px solid #000;box-shadow:0 0 0 2px #fff}

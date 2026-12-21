@@ -21,10 +21,63 @@
     body.innerHTML=`<div class="big">Who are you?</div>
       ${names.length?`<div class="names">${names.map(n=>`<button class="pick" data-n="${E(n)}">${E(n)}</button>`).join('')}</div><div class="muted center">or type it:</div>`:''}
       <input id="name" maxlength="18" placeholder="Your name" autocomplete="off"><button class="gold huge" id="join">Join!</button>`;
-    const doJoin=n=>{ n=String(n||'').trim(); if(!n) return; localStorage.setItem('fgs-name',n); send({t:'join', role:'player', name:n}); };
+    const doJoin=n=>{ n=String(n||'').trim(); if(!n) return; localStorage.setItem('fgs-name',n); selfie(n, look=>send(Object.assign({t:'join', role:'player', name:n}, look))); };
     body.querySelectorAll('.pick').forEach(b=>b.onclick=()=>doJoin(b.dataset.n));
     $('#name').value=localStorage.getItem('fgs-name')||'';
     $('#join').onclick=()=>doJoin($('#name').value);
+  }
+
+  // ---------- selfie + costume (mandatory; emoji only if the camera fails) ----------
+  const EMOJIS=['🎅','🤶','🦌','⛄','🧝','🎄','🍪','🌟','😎','🤪','🐶','🐱','🦊','🐻','🐧','👽'];
+  let inSelfie=false;
+  function selfie(name, done){
+    inSelfie=true; let img=null, view={x:.5,y:.42,z:1.6}, costume=localStorage.getItem('fgs-costume')||Avatar.LIST[Math.floor(Math.random()*Avatar.LIST.length)], emoji=null, face=null;
+    const saved=localStorage.getItem('fgs-face');
+    const finish=look=>{ inSelfie=false; done(look); body.innerHTML='<div class="big">Joining…</div>'; };
+    function shoot(){
+      body.innerHTML=`<div class="big">Hi ${E(name)}! Selfie time 📸</div>
+        <div class="center muted">Your face goes on the TV when you win (or lose). Everybody takes one. No skipping!</div>
+        <label class="gold huge btnlike">📸 Take my selfie<input id="cam" type="file" accept="image/*" capture="user" hidden></label>
+        ${saved?`<button class="ghost huge" id="reuse">Use my last selfie</button>`:''}
+        <div class="center"><a href="#" id="nocam" class="muted hidden" style="font-size:.9em">Camera won't work? Pick an emoji instead</a></div>`;
+      $('#cam').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const im=new Image(); im.onload=()=>{ img=im; emoji=null; view={x:.5,y:.42,z:1.6}; adjust(); }; im.onerror=()=>{ U.toast("Couldn't read that photo. Try again?",3000); $('#nocam').classList.remove('hidden'); }; im.src=URL.createObjectURL(f); };
+      if(saved) $('#reuse').onclick=()=>{ face=saved; emoji=null; img=null; costumes(); };
+      $('#nocam').onclick=e=>{ e.preventDefault(); emojis(); };
+      clearTimeout(shoot.t); shoot.t=setTimeout(()=>{ const n=$('#nocam'); if(n) n.classList.remove('hidden'); }, 20000);
+    }
+    function emojis(){
+      body.innerHTML=`<div class="big">Pick your emoji</div><div class="emgrid">${EMOJIS.map(e=>`<button data-e="${e}">${e}</button>`).join('')}</div><button class="ghost" id="back">← Try the camera again</button>`;
+      body.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{ emoji=b.dataset.e; face=null; img=null; costumes(); });
+      $('#back').onclick=shoot;
+    }
+    function adjust(){
+      body.innerHTML=`<div class="big">Line up your face</div><div class="center muted">Drag to move it into the circle. Slide to zoom.</div>
+        <div class="avprev" id="pv"></div><input id="zm" type="range" min="1" max="4" step="0.05" value="${view.z}">
+        <button class="gold huge" id="ok">Looks good →</button><button class="ghost" id="again">Retake</button>`;
+      const draw=()=>{ face=Avatar.crop(img, view); $('#pv').innerHTML=Avatar.svg(face, costume); };
+      draw();
+      const pv=$('#pv'); let drag=null;
+      const pt=e=>{ const t=e.touches?e.touches[0]:e; return {x:t.clientX,y:t.clientY}; };
+      const down=e=>{ drag={p:pt(e), v:{...view}}; e.preventDefault(); };
+      const move=e=>{ if(!drag) return; const q=pt(e), w=pv.clientWidth*.5; const k=1/(view.z*w/ (Math.min(img.naturalWidth,img.naturalHeight)) ) ;
+        const minS=Math.min(img.naturalWidth,img.naturalHeight);
+        view.x=Math.max(0,Math.min(1, drag.v.x-(q.x-drag.p.x)*k/img.naturalWidth)); view.y=Math.max(0,Math.min(1, drag.v.y-(q.y-drag.p.y)*k/img.naturalHeight)); draw(); e.preventDefault(); };
+      pv.addEventListener('touchstart',down,{passive:false}); pv.addEventListener('touchmove',move,{passive:false}); pv.addEventListener('mousedown',down); window.onmousemove=move; window.onmouseup=pv.ontouchend=()=>drag=null;
+      $('#zm').oninput=e=>{ view.z=+e.target.value; draw(); };
+      $('#ok').onclick=()=>{ try{ localStorage.setItem('fgs-face', face); }catch(e){} costumes(); };
+      $('#again').onclick=shoot;
+    }
+    function costumes(){
+      body.innerHTML=`<div class="big">Pick your costume</div><div class="avprev" id="pv"></div>
+        <div class="cosgrid">${Avatar.LIST.map(k=>`<button data-c="${k}" class="${k===costume?'gold':''}">${E(Avatar.COSTUMES[k].name)}</button>`).join('')}</div>
+        <button class="gold huge" id="go">Join the game!</button><button class="ghost" id="again">Back</button>`;
+      const draw=()=>{ $('#pv').innerHTML=Avatar.svg(face, costume, emoji); body.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('gold', b.dataset.c===costume)); };
+      draw();
+      body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{ costume=b.dataset.c; draw(); });
+      $('#go').onclick=()=>{ localStorage.setItem('fgs-costume', costume); finish(emoji?{emoji, costume}:{face, costume}); };
+      $('#again').onclick=()=> img ? adjust() : emoji ? emojis() : shoot();
+    }
+    shoot();
   }
 
   function start(){
@@ -40,17 +93,25 @@
 
   function onMsg(m){
     if(m.t==='ping') return;
-    if(m.t==='roster'){ if(!joined){ pid=null; localStorage.removeItem(PKEY()); askName(m.names); } return; }
+    if(m.t==='needface'){ if(!inSelfie) selfie(state&&state.me?state.me.name:(localStorage.getItem('fgs-name')||''), look=>{ send(Object.assign({t:'look'}, look)); lastUi=''; if(state) render(); }); return; }
+    if(m.t==='roster'){ if(!joined && !inSelfie){ pid=null; localStorage.removeItem(PKEY()); askName(m.names); } return; }
     if(m.t==='joined'){ pid=m.pid; joined=true; localStorage.setItem(PKEY(), pid); vibrate(40); return; }
     if(m.t==='err'){ U.toast(m.msg, 3000); vibrate([60,40,60]); return; }
     if(m.t==='nametaken'){ if(confirm(`Someone named "${m.name}" is already playing. Is that you on another device? Tap OK to take over, Cancel to pick another name.`)) send({t:'join', role:'player', name:m.name, force:true}); else send({t:'hello'}); return; }
     if(m.t==='kicked'){ localStorage.removeItem(PKEY()); pid=null; joined=false; lastUi=''; send({t:'hello'}); U.toast('The host removed you. Join again?'); return; }
-    if(m.t==='state'){ state=m; render(); }
+    if(m.t==='state'){ state=m; if(!inSelfie) render(); }
   }
+
+  // ---------- countdown ----------
+  let tEnd=null; const tEl=document.createElement('div'); tEl.style.cssText='position:fixed;top:8px;right:50%;transform:translateX(50%);font-weight:900;color:#2b1a00;background:var(--gold);border-radius:99px;padding:2px 12px;display:none;z-index:15';
+  document.body.appendChild(tEl);
+  function setTimer(ms){ tEnd = ms!=null ? Date.now()+ms : null; }
+  setInterval(()=>{ if(!tEnd){ tEl.style.display='none'; return; } const left=Math.max(0,Math.ceil((tEnd-Date.now())/1000)); tEl.style.display='block'; tEl.textContent='⏱ '+left+'s'; }, 250);
 
   // ---------- render ----------
   function render(){
     const s=state; $('#nm').textContent=s.me.name; $('#sc').textContent=U.fmt(s.me.score);
+    setTimer(s.until);
     const key=JSON.stringify(s.ui);
     if(key===lastUi) return;
     const prevK = lastUi ? JSON.parse(lastUi).k : null;
@@ -103,6 +164,10 @@
         $('#v').focus();
         $('#ok').onclick=()=>{ const v=$('#v').value.trim(); if(v){ send({t:'in',k:'guess',v}); $('#ok').disabled=true; } };
         if(ui.canCancel) $('#cx').onclick=()=>send({t:'in',k:'cancel'});
+        break;
+      case 'board':
+        body.innerHTML=`<div class="big">${E(ui.head)}</div>${ui.cats.map((c,ci)=>`<div class="card" style="padding:.6em;margin:.3em 0"><div class="muted" style="font-size:.85em;text-transform:uppercase">${E(c.name)}</div><div class="row">${c.clues.map((v,i)=>v?`<button class="gold" data-c="${ci}" data-i="${i}" style="flex:1;padding:.6em 0">${v}</button>`:'').join('')}</div></div>`).join('')}`;
+        body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{ send({t:'in',k:'pickclue',c:+b.dataset.c,i:+b.dataset.i}); vibrate(40); });
         break;
       case 'cases':
         body.innerHTML=`<div class="big">${E(ui.head)}</div>${ui.flash?`<div class="center" style="color:var(--gold)">${E(ui.flash)}</div>`:''}

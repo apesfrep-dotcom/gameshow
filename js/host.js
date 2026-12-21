@@ -4,7 +4,7 @@
   const qs=new URLSearchParams(location.search);
   const room=(qs.get('room')||'').toUpperCase(), key=qs.get('key')||'';
   const root=$('#root');
-  let S=null, C=null, info={}, pending=false, showPlayers=false, showSetup=false;
+  let S=null, C=null, info={}, pending=false, showPlayers=false, showSetup=false, showManual=false, tEnd=null;
   const PH=[['lobby','Lobby'],['scores','Scores'],['price','Price Guess'],['survey','Survey'],['poll','Majority'],['wheel','Spin & Solve'],['trivia','Trivia'],['cases','Case Finale']];
   const LET='ABCDEFGH';
 
@@ -14,7 +14,7 @@
       const b=$('#connbar'); if(s){ b.textContent=s; b.classList.remove('hidden'); } else b.classList.add('hidden'); },
     open:()=>link.send({t:'join', role:'host', key}),
     data:m=>{
-      if(m.t==='state'){ S=m.S; info=m.info; render(); }
+      if(m.t==='state'){ S=m.S; info=m.info; tEnd = info.until!=null ? Date.now()+info.until : null; render(); }
       else if(m.t==='content'){ C=m.C; render(); }
       else if(m.t==='err'||m.t==='toast') U.toast(m.msg,3500);
     }
@@ -39,6 +39,7 @@
   const isTyping=()=>{ const a=document.activeElement; return a && root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
 
   function local(cmd,x){
+    if(cmd==='manual'){ showManual=!showManual; render(); }
     if(cmd==='players'){ showPlayers=!showPlayers; render(); }
     if(cmd==='setup'){ showSetup=!showSetup; render(); }
     if(cmd==='push'){ const mine=Content.load(); if(!localStorage.getItem(CONTENT_KEY)){ U.toast('This phone has no edited content yet. Open the editor first.'); return; }
@@ -140,7 +141,35 @@
       <div class="row" style="margin-top:8px">${btn('Reset this round','resetRound')}</div>
       <div class="row" style="margin-top:8px"><button data-a="newGame" data-x='{"keepPlayers":true}' data-confirm="Start a new game? Scores and rounds reset, players stay.">New game (keep players)</button>
       <button data-a="newGame" data-x='{}' data-confirm="Start over completely? Everyone has to rejoin." class="red">New game (clear all)</button></div>
-      <div class="row mini" style="margin-top:8px">Sounds: ${['fanfare','ding','buzz','bankrupt','phone','reveal'].map(s=>btn(s,'sound',{name:s})).join('')}</div></div>`;
+      <div style="margin-top:10px"><b>Volume</b> <span class="muted mini">(plays on the TV)</span>
+        <div class="row"><span style="width:5em">🎵 Music</span><input type="range" min="0" max="1" step="0.05" value="${(S.vol&&S.vol.music)??0.5}" class="grow" style="padding:0" onchange="act('volume',{music:+this.value})">
+          <button onclick="act('volume',{musicOn:${!(S.vol&&S.vol.musicOn===false)?'false':'true'}})">${S.vol&&S.vol.musicOn===false?'Unmute':'Mute'}</button></div>
+        <div class="row"><span style="width:5em">🔔 Effects</span><input type="range" min="0" max="1" step="0.05" value="${(S.vol&&S.vol.sfx)??0.8}" class="grow" style="padding:0" onchange="act('volume',{sfx:+this.value})"></div></div>
+      <div class="row mini" style="margin-top:8px">Sounds: ${['fanfare','ding','buzz','bankrupt','phone','reveal','applause','drumroll'].map(s=>btn(s,'sound',{name:s})).join('')}</div></div>`;
+  }
+
+  const RN={price:'Price Guess',survey:'Family Survey',poll:'Majority Rules',wheel:'Spin & Solve',trivia:'Family Trivia',cases:'Case Finale',scores:'Scoreboard',lobby:'Lobby'};
+  setInterval(()=>{ const el=$('#autoT'); if(el) el.textContent = tEnd ? Math.max(0,Math.ceil((tEnd-Date.now())/1000))+'s' : ''; }, 250);
+  function judgeCard(){
+    const r=S.rounds[S.phase]; if(!r) return '';
+    if(S.phase==='trivia' && r.stage==='clue' && r.buzz && r.cur){ const q=r.board.cats[r.cur.c].clues[r.cur.i];
+      return `<div class="card" style="border:2px solid var(--gold)"><div style="font-size:1.3em"><b>${E(nm(r.buzz))}</b> buzzed in!</div><div class="muted">Answer: <b style="color:var(--gold)">${E(q.answer)}</b></div>
+        <div class="grid2" style="margin-top:10px"><button class="green" style="font-size:1.4em;padding:.9em" data-a="trivia.right">✔ Right</button><button class="red" style="font-size:1.4em;padding:.9em" data-a="trivia.wrong">✖ Wrong</button></div></div>`; }
+    if(S.phase==='wheel' && r.mode==='tossup' && r.buzz){ return `<div class="card"><b>${E(nm(r.buzz))}</b> is typing a guess${r.guess?`: "${E(r.guess)}"`:'…'} <span class="muted">(checked automatically)</span><div class="row" style="margin-top:6px">${btn('Accept ✔','wheel.judge',{ok:true},'green')}${btn('Reject ✖','wheel.judge',{ok:false},'red')}</div></div>`; }
+    return '';
+  }
+  function autoBar(){
+    const A=S.auto;
+    if(!A || !A.on){
+      return `<div class="card" style="text-align:center"><div style="font-size:1.1em;margin-bottom:8px">${plist().filter(p=>p.on).length} players connected</div>
+        <button class="gold" data-a="auto.start" style="font-size:1.5em;padding:.9em;width:100%" ${A&&!A.on?'':''}>▶ ${A?'Restart the show from Round 1':'Start the show'}</button>
+        <div class="muted mini" style="margin-top:8px">The show runs itself: timers, reveals, scoring and next rounds are automatic. You only tap ✔ / ✖ when someone buzzes in on Trivia.</div>
+        ${A?`<div style="margin-top:8px">${btn('▶ Resume auto-pilot here','auto.resume',{},'green')}</div>`:''}</div>`;
+    }
+    const r=S.rounds[S.phase];
+    return `<div class="card"><div class="row"><span class="grow"><b style="font-size:1.2em">${E(RN[S.phase]||S.phase)}</b><br><span class="muted mini">${A.done?'Show complete! 🎉':A.paused?'⏸ Paused':'Auto-pilot running'}${r&&r.stage?' · '+E(r.stage):''}</span></span><span id="autoT" style="font-size:1.6em;font-weight:900;color:var(--gold)"></span></div>
+      <div class="grid2" style="margin-top:10px">${A.paused?btn('▶ Resume','auto.resume',{},'green'):btn('⏸ Pause','auto.pause',{},'')}${btn('⏭ Skip ahead','auto.skip',{},'blue')}</div>
+      <div class="grid2" style="margin-top:8px"><button data-a="auto.nextRound" data-confirm="End this round and go to the next one?">⏩ Next round</button><button data-a="auto.off" data-confirm="Turn off auto-pilot and run everything by hand?" class="ghost">Manual mode</button></div></div>`;
   }
 
   function render(){
@@ -148,8 +177,12 @@
     if(isTyping()){ pending=true; return; }
     const r=S.rounds[S.phase];
     const sy=scrollY;
-    let h=`<div class="tabs">${PH.map(([k,l])=>`<button data-a="phase" data-x='{"phase":"${k}"}' class="${S.phase===k?'on':''}">${l}</button>`).join('')}</div>
-      <div class="row mini muted" style="margin:6px 0">Room ${E(S.code)} · ${plist().filter(p=>p.on).length}/${plist().length} players online</div>`;
+    const autoOn = S.auto && S.auto.on;
+    let h=`<div class="row mini muted" style="margin:6px 0">Room ${E(S.code)} · ${plist().filter(p=>p.on).length}/${plist().length} players online</div>`+judgeCard()+autoBar();
+    h+=`<div class="row" style="margin-top:6px"><button data-a="local:manual" class="${showManual||!autoOn?'gold':''}">${autoOn?'Manual controls':'Manual controls'}</button><button data-a="local:players" class="${showPlayers?'gold':''}">Players & scores</button><button data-a="local:setup" class="${showSetup?'gold':''}">Setup & sound</button></div>`;
+    if(autoOn && !showManual){ /* hide manual panels */ }
+    else {
+    h+=`<div class="tabs" style="margin-top:8px">${PH.map(([k,l])=>`<button data-a="phase" data-x='{"phase":"${k}"}' class="${S.phase===k?'on':''}">${l}</button>`).join('')}</div>`;
     if(r && r.stage==='intro') h+=`<div class="card"><b>Round intro is on the TV.</b> Read the rules out loud, then:<div style="margin-top:8px">${btn('Begin round ▶','begin',{},'gold')}</div></div>`;
     else if(S.phase==='price') h+=pricePanel(r);
     else if(S.phase==='survey') h+=surveyPanel(r);
@@ -159,7 +192,7 @@
     else if(S.phase==='cases') h+=casesPanel(r);
     else if(S.phase==='lobby') h+=`<div class="card">Players join by scanning the QR on the TV. When everyone's in, tap a round above. Suggested order: Price Guess → Survey → Majority → Spin & Solve → Trivia → Scores → Case Finale.</div>`;
     else if(S.phase==='scores') h+=`<div class="card">Leaderboard is on the TV.</div>`;
-    h+=`<div class="row" style="margin-top:10px"><button data-a="local:players" class="${showPlayers?'gold':''}">Players & scores</button><button data-a="local:setup" class="${showSetup?'gold':''}">Setup</button></div>`;
+    }
     if(showPlayers) h+=playersPanel();
     if(showSetup) h+=setupPanel();
     root.innerHTML=h; scrollTo(0,sy);

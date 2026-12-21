@@ -133,3 +133,51 @@ body.tv.theme-scores,body.tv.theme-lobby{--sky:#6a0d3b;--floor:#3b0d7a;--beam:rg
 
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:45}
 .theme-wheel .banks span.on{background:linear-gradient(#ffe27a,#ffb300);color:#2b1a00}
+
+#countdown{position:fixed;right:2vw;top:9vh;width:7vw;height:7vw;border-radius:50%;display:none;align-items:center;justify-content:center;z-index:30;
+  font-family:'Anton';font-size:3.4vw;color:#2b1a00;background:radial-gradient(circle at 35% 30%,#fff3c4,#ffcf40 55%,#b37a00);box-shadow:0 0 0 .35vw #fff,0 0 2.5vw #ffcf40aa}
+#countdown.hot{background:radial-gradient(circle at 35% 30%,#ffb3b3,#ff3d3d 55%,#8d1520);color:#fff;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.12)}}
+
+/* ---------- NAME THAT CAROL / PHOTO MYSTERY ---------- */
+body.tv.theme-tune{--sky:#b71c1c;--floor:#1b5e20;--beam:rgba(255,240,200,.3)}
+body.tv.theme-pet{--sky:#33691e;--floor:#3e2723;--beam:rgba(230,255,200,.3)}
+body.tv.theme-photo{--sky:#4e342e;--floor:#263238;--beam:rgba(255,230,200,.3)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:3vw;width:100%;align-items:center}
+.quick .q{font-family:'Anton';text-transform:uppercase;letter-spacing:.03em}
+.theme-tune .pollopt,.theme-photo .pollopt,.theme-pet .pollopt{position:relative;margin:1.1vh 0;background:linear-gradient(90deg,#1a1033,#0d0820);border:.2vw solid #ffffff33;border-radius:.6vw;font-size:2.3vw;transform:skewX(-6deg)}
+.theme-tune .pollopt .in,.theme-photo .pollopt .in,.theme-pet .pollopt .in{display:flex;gap:1.5vw;padding:1.3vh 1.5vw;align-items:center;transform:skewX(6deg)}
+.theme-tune .pollopt .lt,.theme-photo .pollopt .lt,.theme-pet .pollopt .lt{font-family:'Anton';color:#2b1a00;background:var(--gold);border-radius:.3vw;padding:0 .8vw}
+.theme-tune .pollopt.top,.theme-photo .pollopt.top,.theme-pet .pollopt.top{border-color:var(--gold);background:linear-gradient(90deg,#2e7d32,#1b5e20);box-shadow:0 0 2vw #ffcf40aa}
+.eq{display:flex;gap:.7vw;align-items:flex-end;height:30vh;justify-content:center}
+.eq i{display:block;width:1.8vw;height:15%;border-radius:.4vw;background:linear-gradient(#ffcf40,#e63946)}
+.eq.on i{animation:eq .9s ease-in-out infinite alternate}
+@keyframes eq{0%{height:10%}100%{height:100%}}
+.notes{font-size:6vw;text-align:center;color:#fff;text-shadow:0 0 2vw #ffcf40;margin-top:2vh}
+.mystery{width:100%;aspect-ratio:4/5;max-height:70vh;overflow:hidden;border-radius:1.5vw;box-shadow:0 0 0 .5vw #ffcf40,0 2vw 4vw #000c;background:#000;margin:auto}
+.mystery img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
+.theme-pet .mystery img{object-position:50% 50%}
+/* ---- avatars + face spotlight ---- */
+.avatar{display:block;width:100%;height:100%;overflow:visible}
+i.mini{display:inline-block;width:2.2vw;height:2.64vw;vertical-align:middle;margin-right:.4vw;font-style:normal}
+.tv .ticker .p{display:inline-flex;align-items:center}
+.tv .ticker .p i.mini{transform:skewX(8deg)}
+.lobby .players.av span{display:inline-flex;align-items:center}
+.lobby .players.av i.mini{width:3.4vw;height:4.1vw}
+.scores .line i.mini{width:3.2vw;height:3.85vw;transform:skewX(8deg)}
+#spot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;z-index:40;opacity:0}
+#spot.on{opacity:1;background:radial-gradient(circle at 50% 45%,#ffcf4066,#000d 70%)}
+#spot.on.lose{background:radial-gradient(circle at 50% 45%,#ff3d3d55,#000b 70%)}
+#spot.out{opacity:0;transition:opacity .35s}
+#spot .faces{display:flex;gap:3vw;align-items:flex-end}
+#spot .sf{text-align:center;animation:spotPop .55s cubic-bezier(.2,1.6,.4,1) both}
+#spot .sf:nth-child(2){animation-delay:.12s}#spot .sf:nth-child(3){animation-delay:.24s}#spot .sf:nth-child(4){animation-delay:.36s}
+#spot .av{width:22vw;height:26.4vw;filter:drop-shadow(0 1.5vw 2.5vw #000c)}
+#spot .faces .sf:only-child .av{width:30vw;height:36vw}
+#spot .snm{font-family:'Anton';font-size:4vw;color:#fff;text-shadow:0 .3vw 0 #000,0 0 2vw #000;margin-top:.3vw}
+#spot .stx{font-family:'Bungee','Anton';font-size:3.6vw;color:#ffcf40;text-shadow:0 .3vw 0 #6b4a00,0 0 2vw #000;margin-top:1vh;animation:spotPop .5s .3s both;max-width:90vw;text-align:center}
+#spot.lose .av{filter:grayscale(.85) drop-shadow(0 1.5vw 2.5vw #000c);animation:shake .5s .5s 2}
+#spot.lose .stx{color:#ff5a5a;text-shadow:0 .3vw 0 #5a0000,0 0 2vw #000}
+#spot.join .av{width:16vw;height:19.2vw}
+@keyframes spotPop{from{transform:scale(.2) translateY(30vh) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-1.2vw) rotate(-4deg)}75%{transform:translateX(1.2vw) rotate(4deg)}}
