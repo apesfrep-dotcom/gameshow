@@ -9,7 +9,7 @@ const ROUND_INFO = {
   trivia: {name:'Family Trivia', rules:'Pick a category and value. Buzz in on your phone, then answer out loud. Wrong answers cost points! If a clue is about you, you sit that one out.'},
   tune:   {name:'Name That Carol', rules:'A holiday tune starts playing. Pick the song title on your phone as fast as you can. The faster you answer, the more points. One guess per song!'},
   photo:  {name:'Photo Mystery', rules:'A family photo slowly zooms out. Who is it? Pick the name on your phone. Faster = more points. If it is YOU, keep quiet and enjoy!'},
-  pet:    {name:'Pet or Not?', rules:'A super close-up of a furry face. Is it one of OUR pets, or an impostor from the internet? Tap your answer fast. The faster, the more points!'},
+  pet:    {name:'Pet or Not?', rules:'A blurry pet slowly comes into focus. Which family pet is it? Careful: some are impostors from the internet! Tap your answer. The faster, the more points.'},
   poll:   {name:'Majority Rules', rules:'The family answered some quick questions. Predict how everyone voted! Pick the most popular answer, or guess the exact percentage.'},
   cases:  {name:'Case Finale',   rules:'One player. A dozen cases. One big prize. Open cases, field offers from the Banker, and decide: take the deal, or trust your case?'},
 };
@@ -490,9 +490,13 @@ const Game = (() => {
       const opts=U.shuffle([t.title,...others]); Object.assign(r,{itemId:id, options:opts, correct:opts.indexOf(t.title), lock:[]});
     } else if(r.kind==='pet'){
       const pt=(C.pets||[]).find(x=>x.id===id); if(!pt) return false;
-      const opts=['🐾 One of OUR pets','🚫 Impostor!'];
-      Object.assign(r,{itemId:id, options:opts, correct:pt.ours===false?1:0, lock:[], answerText: pt.ours===false ? 'IMPOSTOR!' : `That's ${pt.name||'our pet'}!${pt.owner?' ('+pt.owner+"'s)":''}`,
-        zoom:{x:pt.fx!=null?pt.fx:30+Math.random()*40, y:pt.fy!=null?pt.fy:25+Math.random()*40, Z:pt.z||6, blur:0, ease:1, cap:0}});
+      const IMP='🚫 Impostor!';
+      const names=[...new Set((C.pets||[]).filter(x=>x.ours!==false && x.name).map(x=>x.name.trim()))];
+      const right = pt.ours===false ? IMP : pt.name;
+      const others=U.shuffle(names.filter(n=>n!==right)).slice(0, pt.ours===false?3:2);
+      const opts = pt.ours===false ? U.shuffle([IMP,...others]) : U.shuffle([right,...others,IMP]);
+      Object.assign(r,{itemId:id, options:opts, correct:opts.indexOf(right), lock:[], answerText: pt.ours===false ? 'IMPOSTOR! Not one of ours.' : `That's ${pt.name}!${pt.owner?' ('+pt.owner+"'s)":''}`,
+        zoom:{x:pt.fx!=null?pt.fx:50, y:pt.fy!=null?pt.fy:40, Z:pt.z||2.6, blur:30, ease:1.5}});
     } else {
       const ph=(C.mysteries||[]).find(x=>x.id===id); if(!ph) return false;
       const pool=[...new Set([...(C.roster||[]), ...plist().map(p=>p.name), ...(C.mysteries||[]).map(x=>x.who)].map(n=>String(n||'').trim()).filter(Boolean))]
@@ -521,7 +525,7 @@ const Game = (() => {
     if(r.stage==='answer'){
       if((r.lock||[]).includes(pid)) return {k:'wait', big:'🤫', msg:"This one is YOU! Keep quiet and enjoy."};
       if(r.picks[pid]!==undefined) return {k:'wait', big:'🔒', msg:`Locked in: ${r.options[r.picks[pid]]}`};
-      return {k:'choose', head: r.kind==='tune'?'Name that carol!':r.kind==='pet'?'Our pet, or an impostor?':'Who is this?', prompt:'', options:r.options, mine:null};
+      return {k:'choose', head: r.kind==='tune'?'Name that carol!':r.kind==='pet'?'Which pet is this?':'Who is this?', prompt:'', options:r.options, mine:null};
     }
     if(r.stage==='reveal'){ const p=r.results[pid]; return {k:'wait', big: p?'🎉':(r.picks[pid]!==undefined?'❌':'⏳'), msg: r.answerText||`It was: ${r.options[r.correct]}`, sub: p?`+${p} points`:''}; }
     return {k:'wait', big: r.kind==='tune'?'🎵':r.kind==='pet'?'🐾':'🖼️', msg: r.kind==='tune'?'Listen closely…':'Watch the TV…'};
@@ -574,7 +578,7 @@ const Game = (() => {
   // ================= AUTO-PILOT =================
   // The show runs itself: timers close inputs (or close early once everyone answered), reveals happen
   // automatically, and the game moves to the next item/round. The host only judges spoken trivia answers.
-  const PLAN=[['price',5],['survey',3],['poll',4],['tune',5],['wheel',3],['photo',9],['pet',8],['trivia',12],['cases',1]];
+  const PLAN=[['price',5],['survey',3],['poll',4],['tune',5],['wheel',3],['photo',9],['pet',16],['trivia',12],['cases',1]];
   const FAST=+(new URLSearchParams(location.search).get('fast')||1);
   function wait(ms, show){ S.deadline=Date.now()+ms/FAST; S.deadlineShow=!!show; S.skip=false; changed(); }
   function clearWait(){ S.deadline=null; S.deadlineShow=false; }

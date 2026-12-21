@@ -230,7 +230,7 @@
       const ph=(kind==='pet'?(C.pets||[]):(C.mysteries||[])).find(x=>x.id===r.itemId)||{};
       visual=`<div class="mystery"><img src="${ph.img||''}" data-stage="${r.stage}" data-start="${r.startAt||0}" data-dur="${r.dur||20000}" data-z="${(r.zoom&&r.zoom.Z)||7}" data-blur="${(r.zoom&&r.zoom.blur)||0}" data-ease="${(r.zoom&&r.zoom.ease)||1}" data-rv="${r.revealAt||0}" data-cap="${r.zoom&&r.zoom.cap!=null?r.zoom.cap:1}" style="transform-origin:${r.zoom?r.zoom.x:50}% ${r.zoom?r.zoom.y:40}%${kind==='pet'&&r.zoom?`;object-position:${r.zoom.x}% ${r.zoom.y}%`:''}"></div>`;
     }
-    return frame(S,C,title,`<div class="quick"><div>${visual}</div><div><div class="q" style="font-size:2.6vw;margin-bottom:1vh">${kind==='tune'?'Name that carol!':kind==='pet'?'Our pet, or an impostor?':'Who is this?'}</div>${opts}${res}${reveal?`<div class="flash">${E(r.answerText||r.options[r.correct]+'!')}</div>`:''}</div></div>`);
+    return frame(S,C,title,`<div class="quick"><div>${visual}</div><div><div class="q" style="font-size:2.6vw;margin-bottom:1vh">${kind==='tune'?'Name that carol!':kind==='pet'?'Which pet is this?':'Who is this?'}</div>${opts}${res}${reveal?`<div class="flash">${E(r.answerText||r.options[r.correct]+'!')}</div>`:''}</div></div>`);
   }
   function cases(S,C,r){
     if(r.stage==='intro'||!r.cases) return frame(S,C,'Case Finale',intro('cases'));
