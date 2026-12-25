@@ -125,7 +125,7 @@
     return frame(S,C,'',`<div class="lobby"><div class="qr"><img src="${U.qrImg(url)}" alt="QR"></div>
       <div><div class="logo"><div class="marquee"><div class="mt">${E(C.title)}</div><div class="ms">Live from the living room</div></div></div>
       <p class="sub" style="text-align:left">Scan the code with your phone camera to join.<br><span class="muted">or go to</span> <b>${E(url.replace(/^https?:\/\//,''))}</b></p>
-      <div class="players av">${Game.plist().map(p=>`<span style="${p.on?'':'opacity:.4'}"><i class="mini">${Game.avatar(p.pid)}</i>${E(p.name)}</span>`).join('') || '<span class="muted" style="background:none">Waiting for players…</span>'}</div></div></div>`);
+      <div class="players av">${Game.plist().map(p=>`<span style="${p.on?'':'opacity:.4'}"><i class="mini">${Game.avatar(p.pid)}</i>${E(p.name)}</span>`).join('') || '<span class="muted" style="background:none">Waiting for players…</span>'}</div>${!(C.mysteries||[]).length && !(C.pets||[]).length ? `<div style="margin-top:2vh;padding:1.2vh 1.5vw;background:#b00020;color:#fff;border-radius:.6vw;font-family:Oswald;font-weight:700;font-size:1.6vw">⚠ Your game file isn't loaded on this computer: no family photos or pets. Open edit.html → Backup → Load backup file.</div>`:''}</div></div>`);
   }
   function scores(S,C){
     const ps=Game.plist().slice().sort((a,b)=>b.score-a.score);
